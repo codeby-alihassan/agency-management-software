@@ -54,6 +54,9 @@ phone stays in sync.
    <p>It works for one hour. If you didn't ask for it, ignore this email.</p>
    ```
 
+   Put the same code in the **Confirm signup** template too: someone signing in for
+   the very first time gets that email instead of the Magic Link one.
+
    Under Authentication → URL Configuration, set **Site URL** to the address where
    you'll host the app. For more than a few emails an hour, add your own SMTP
    server under Authentication → Emails → SMTP Settings (Supabase's built-in
