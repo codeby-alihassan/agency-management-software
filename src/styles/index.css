@@ -1,0 +1,194 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/ibm-plex-sans/wght.css';
+@import '@fontsource-variable/noto-nastaliq-urdu/index.css';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Ledger palette. Inflow is rupee green, outflow is khata red, pending is saffron. */
+:root {
+  --paper: #f5f6f8;
+  --sheet: #ffffff;
+  --sunk: #eceef2;
+  --ink: #131a2b;
+  --slate: #5a6377;
+  --faint: #8a92a3;
+  --rule: #e3e6ec;
+  --rule-strong: #cfd4dd;
+  --khata: #b0243a;
+  /* chart series: validated for colour-blind separation (dataviz validator) */
+  --chart-in: #1d8a69;
+  --chart-out: #e8909c;
+  --khata-soft: #f8e7ea;
+  --rupee: #17775a;
+  --rupee-soft: #e3f2ec;
+  --saffron: #b26b12;
+  --saffron-soft: #f8eedf;
+  --indigo: #3b54d9;
+  --indigo-soft: #e8ecfc;
+  --on-ink: #ffffff;
+  --shadow: 0 1px 2px rgb(19 26 43 / 0.06), 0 8px 24px -12px rgb(19 26 43 / 0.18);
+  color-scheme: light;
+}
+.dark {
+  --paper: #0d1322;
+  --sheet: #151c2e;
+  --sunk: #10172a;
+  --ink: #e9ecf2;
+  --slate: #a3abbd;
+  --faint: #737c91;
+  --rule: #232c42;
+  --rule-strong: #2f3a55;
+  --khata: #f0687c;
+  --chart-in: #2fa57a;
+  --chart-out: #c43a52;
+  --khata-soft: #3a1a24;
+  --rupee: #45c495;
+  --rupee-soft: #12302a;
+  --saffron: #e5a552;
+  --saffron-soft: #33271a;
+  --indigo: #8fa1ff;
+  --indigo-soft: #1d2547;
+  --on-ink: #0d1322;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.6);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-paper: var(--paper);
+  --color-sheet: var(--sheet);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-slate: var(--slate);
+  --color-faint: var(--faint);
+  --color-rule: var(--rule);
+  --color-rule-strong: var(--rule-strong);
+  --color-khata: var(--khata);
+  --color-khata-soft: var(--khata-soft);
+  --color-rupee: var(--rupee);
+  --color-rupee-soft: var(--rupee-soft);
+  --color-saffron: var(--saffron);
+  --color-saffron-soft: var(--saffron-soft);
+  --color-indigo: var(--indigo);
+  --color-indigo-soft: var(--indigo-soft);
+  --color-on-ink: var(--on-ink);
+  --shadow-lift: var(--shadow);
+}
+
+@theme {
+  --font-sans: 'IBM Plex Sans Variable', ui-sans-serif, system-ui, sans-serif;
+  --font-urdu: 'Noto Nastaliq Urdu Variable', 'Noto Nastaliq Urdu', serif;
+  /* modular scale, ratio ~1.2 from 15px */
+  --text-2xs: 0.6875rem;
+  --text-2xs--line-height: 1rem;
+  --text-xs: 0.75rem;
+  --text-xs--line-height: 1.05rem;
+  --text-sm: 0.8125rem;
+  --text-sm--line-height: 1.2rem;
+  --text-base: 0.9375rem;
+  --text-base--line-height: 1.45rem;
+  --text-lg: 1.125rem;
+  --text-lg--line-height: 1.6rem;
+  --text-xl: 1.375rem;
+  --text-xl--line-height: 1.85rem;
+  --text-2xl: 1.75rem;
+  --text-2xl--line-height: 2.2rem;
+  --text-3xl: 2.25rem;
+  --text-3xl--line-height: 2.6rem;
+  --text-hero: 3rem;
+  --text-hero--line-height: 1;
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --breakpoint-xs: 380px;
+}
+
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    text-rendering: optimizeLegibility;
+  }
+  body {
+    @apply bg-paper text-ink font-sans text-base antialiased;
+    font-feature-settings: 'ss02' on;
+    overscroll-behavior-y: none;
+  }
+  :focus-visible {
+    outline: 2px solid var(--indigo);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+  ::selection {
+    background: var(--indigo-soft);
+  }
+  input,
+  textarea,
+  select,
+  button {
+    font: inherit;
+    color: inherit;
+  }
+  input[type='date']::-webkit-calendar-picker-indicator,
+  input[type='datetime-local']::-webkit-calendar-picker-indicator {
+    opacity: 0.55;
+  }
+  .dark input[type='date']::-webkit-calendar-picker-indicator,
+  .dark input[type='datetime-local']::-webkit-calendar-picker-indicator {
+    filter: invert(1);
+  }
+}
+
+@utility num {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-feature-settings: 'tnum' on, 'lnum' on;
+}
+@utility safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+@utility safe-top {
+  padding-top: env(safe-area-inset-top);
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+@utility urdu {
+  font-family: var(--font-urdu);
+  line-height: 2.3;
+  direction: rtl;
+}
+
+/* Ledger rows: a hairline between entries, never a card around each one. */
+@utility ledger {
+  & > * + * {
+    border-top: 1px solid var(--rule);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 1ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* vaul drawer polish */
+[data-vaul-drawer] {
+  touch-action: none;
+}
+[data-vaul-overlay] {
+  background: rgb(13 19 34 / 0.45);
+}
+
+/* sonner */
+[data-sonner-toaster] {
+  --normal-bg: var(--ink);
+  --normal-text: var(--on-ink);
+  --normal-border: transparent;
+  --border-radius: 10px;
+  font-family: var(--font-sans);
+}
