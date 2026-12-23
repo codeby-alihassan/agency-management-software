@@ -1,38 +1,55 @@
 import { useState } from 'react'
-import { Target } from 'lucide-react'
+import { useSearchParams } from 'react-router'
+import { Plus, Target } from 'lucide-react'
 import { useApi, useAction } from '@/lib/api'
 import { useCompany } from '@/lib/session'
+import { useDesktop } from '@/lib/hooks'
 import { money } from '@/lib/money'
 import { day } from '@/lib/dates'
 import type { Goal } from '@/lib/types'
 import { Page, PageHeader } from '@/components/ui/page'
-import { Button } from '@/components/ui/button'
-import { Chip, Empty, Panel, RowsSkeleton, Segmented } from '@/components/ui/bits'
+import { Button, IconButton } from '@/components/ui/button'
+import { Chip, Empty, Panel, RowsSkeleton } from '@/components/ui/bits'
 import { quick } from '@/app/quick'
 import { cn } from '@/lib/cn'
-import { goalMetrics, PlanNav } from './shared'
+import { goalMetrics } from './shared'
 
 export function goalValue(g: Goal, v: number | null | undefined) {
   if (v == null) return '–'
   return goalMetrics[g.metric].money ? money(v) : `${v.toLocaleString()}${g.unit ? ` ${g.unit}` : ''}`
 }
 
+/** Goals, active or past. Which ones comes from the address (?status=past), set by the menu. */
 export default function Goals() {
   const { can } = useCompany()
-  const [status, setStatus] = useState<'active' | 'past'>('active')
+  const desktop = useDesktop()
+  const [params] = useSearchParams()
+  const past = params.get('status') === 'past'
   const list = useApi<Goal[]>('list_goals', {})
-  const goals = (list.data ?? []).filter((g) => (status === 'active' ? g.status === 'active' : g.status !== 'active'))
+  const goals = (list.data ?? []).filter((g) => (past ? g.status !== 'active' : g.status === 'active'))
+  // the newest past goals first; active ones come soonest-ending first from the server
+  if (past) goals.sort((a, b) => b.end_date.localeCompare(a.end_date))
+  const edit = can('plan.edit')
+  const add = () => quick.open({ type: 'goal' })
   return (
     <Page>
-      <PageHeader title="Goals" actions={can('plan.edit') && <Button variant="primary" onClick={() => quick.open({ type: 'goal' })}>New goal</Button>} />
-      <PlanNav />
-      <Segmented className="mb-4" value={status} onChange={setStatus} options={[{ value: 'active', label: 'Active' }, { value: 'past', label: 'Past' }]} />
+      <PageHeader
+        title={desktop ? (past ? 'Past goals' : 'Goals') : 'Goals'}
+        sub={desktop ? (past ? 'Goals that were achieved, missed or archived.' : 'What you’re aiming for, and how close you are today.') : undefined}
+        actions={edit && (desktop
+          ? <Button variant="primary" icon={<Plus className="size-4" />} onClick={add} data-help="plans.goal.new">New goal</Button>
+          : <IconButton label="New goal" onClick={add} data-help="plans.goal.new"><Plus className="size-5" /></IconButton>)}
+      />
       {list.isPending ? <RowsSkeleton /> : goals.length === 0 ? (
-        <Empty icon={<Target />} title={status === 'active' ? 'No active goals' : 'No past goals'} action={status === 'active' && can('plan.edit') && <Button variant="primary" onClick={() => quick.open({ type: 'goal' })}>Set a goal</Button>}>
-          {status === 'active' && 'Sales, profit and client goals track themselves from your entries.'}
-        </Empty>
+        past ? (
+          <Empty icon={<Target />} title="No past goals">Goals you mark as achieved, missed or archived show here.</Empty>
+        ) : (
+          <Empty icon={<Target />} title="No active goals" action={edit && <Button variant="primary" onClick={add}>Set a goal</Button>}>
+            Sales, profit and client goals track themselves from your entries.
+          </Empty>
+        )
       ) : (
-        <div className="grid gap-3 md:grid-cols-2">{goals.map((g) => <GoalCard key={g.id} g={g} />)}</div>
+        <div className="flex flex-col gap-3">{goals.map((g) => <GoalCard key={g.id} g={g} />)}</div>
       )}
     </Page>
   )
@@ -69,7 +86,7 @@ export function GoalCard({ g }: { g: Goal }) {
         <div className="mt-3 flex gap-2">
           <input type="number" value={val} onChange={(e) => setVal(e.target.value)} placeholder={`Now at… (${g.current_manual})`} aria-label="Current value"
             className="h-9 min-w-0 flex-1 rounded-lg border border-rule-strong bg-sheet px-3 text-sm" />
-          <Button size="sm" disabled={val === ''} loading={update.isPending} onClick={() => update.mutate({ id: g.id, version: g.version, current_manual: Math.round(Number(val)) })}>Update</Button>
+          <Button size="sm" disabled={val === ''} loading={update.isPending} onClick={() => update.mutate({ id: g.id, version: g.version, current_manual: Math.round(Number(val)) })} data-help="plans.goal.update">Update</Button>
         </div>
       )}
     </Panel>

@@ -10,7 +10,9 @@ import { baseCurrency, currencies, money } from '@/lib/money'
 import { uploadFile } from '@/lib/files'
 import type { Category, Client, Loan, MoneyOverview, Product, Project, Txn, TxnKind } from '@/lib/types'
 import { Sheet } from '@/components/ui/sheet'
-import { Button } from '@/components/ui/button'
+import { Button, IconButton } from '@/components/ui/button'
+import { ChoiceList } from '@/components/ui/bits'
+import { Dot } from '@/components/ui/row'
 import { Field, Input, Select, Textarea } from '@/components/ui/field'
 import { AmountInput } from '@/components/ui/amount-input'
 import { kindGroups, kinds } from './shared'
@@ -80,6 +82,8 @@ export default function TxnSheet({ open, onClose, kind, preset, edit }: { open: 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [newCat, setNewCat] = useState<string | null>(null)
+  // the category list starts open until something is picked, then folds to one line
+  const [catOpen, setCatOpen] = useState<boolean | null>(null)
   const fileRef = useRef<HTMLInputElement>(null)
   const set = (patch: Partial<Form>) => setF((x) => ({ ...x, ...patch }))
 
@@ -94,6 +98,8 @@ export default function TxnSheet({ open, onClose, kind, preset, edit }: { open: 
 
   const activeAccounts = accounts.filter((a) => !a.is_archived || a.id === f.account_id || a.id === f.to_account_id)
   const cats = categories.filter((c: Category) => c.kind === k && (!c.is_archived || c.id === f.category_id))
+  const cat = cats.find((c) => c.id === f.category_id)
+  const showCats = catOpen ?? !f.category_id
 
   const projects = useApi<Project[]>('list_projects', open && isPL && can('projects.view') ? {} : null)
   const project = useApi<Project>('get_project', open && k === 'income' && f.project_id ? { id: f.project_id } : null)
@@ -153,6 +159,7 @@ export default function TxnSheet({ open, onClose, kind, preset, edit }: { open: 
       await qc.invalidateQueries({ queryKey: ['session'] })
       set({ category_id: c.id })
       setNewCat(null)
+      setCatOpen(false)
     } catch (e) {
       toast.error((e as Error).message)
     }
@@ -166,7 +173,7 @@ export default function TxnSheet({ open, onClose, kind, preset, edit }: { open: 
       description={meta && !edit ? meta.help : undefined}
       footer={k ? (
         <div className="flex gap-2">
-          {!edit && !kind && <Button variant="ghost" onClick={() => set({ kind: null })}>Change type</Button>}
+          {!edit && !kind && <Button variant="ghost" size="lg" data-help="money.txn.changeType" onClick={() => set({ kind: null })}>Change type</Button>}
           <Button variant="primary" size="lg" className="flex-1" loading={busy} onClick={save}>{edit ? 'Save changes' : 'Save'}</Button>
         </div>
       ) : undefined}
@@ -181,7 +188,8 @@ export default function TxnSheet({ open, onClose, kind, preset, edit }: { open: 
                   const m = kinds[kk]
                   if (kk === 'payout' && !can('finance.distribute')) return null
                   return (
-                    <button key={kk} type="button" onClick={() => set({ kind: kk, category_id: '' })} className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-sunk/60">
+                    <button key={kk} type="button" data-help={`money.kind.${kk}`} onClick={() => { set({ kind: kk, category_id: '' }); setCatOpen(null); setNewCat(null) }}
+                      className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-sunk/60">
                       <m.icon className={cn('mt-0.5 size-[18px] shrink-0', m.dir === 'in' ? 'text-rupee' : m.dir === 'out' ? 'text-khata' : 'text-slate')} />
                       <span>
                         <span className="block font-medium">{m.label}</span>
@@ -213,42 +221,56 @@ export default function TxnSheet({ open, onClose, kind, preset, edit }: { open: 
           )}
 
           {isPL && (
-            <Field label="Category">
-              <div className="flex flex-wrap gap-1.5">
-                {cats.map((c) => (
-                  <button key={c.id} type="button" onClick={() => set({ category_id: f.category_id === c.id ? '' : c.id })}
-                    className={cn('flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm transition-colors',
-                      f.category_id === c.id ? 'border-ink bg-ink text-on-ink' : 'border-rule-strong bg-sheet text-ink hover:bg-sunk')}>
-                    <span className="size-2 rounded-full" style={{ background: c.color }} />
-                    {c.name}
-                  </button>
-                ))}
-                {can('settings.manage') && (newCat === null ? (
-                  <button type="button" onClick={() => setNewCat('')} className="flex h-8 items-center gap-1 rounded-full border border-dashed border-rule-strong px-3 text-sm text-slate hover:text-ink">
-                    <Plus className="size-3.5" /> New
-                  </button>
-                ) : (
-                  <span className="flex h-8 items-center gap-1 rounded-full border border-indigo bg-sheet pr-1 pl-3">
-                    <input autoFocus value={newCat} onChange={(e) => setNewCat(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCategory() } if (e.key === 'Escape') setNewCat(null) }}
-                      placeholder="Category name" className="w-32 bg-transparent text-sm outline-none" />
-                    <button type="button" onClick={addCategory} className="rounded-full bg-ink px-2 text-xs leading-6 text-on-ink">Add</button>
-                  </span>
-                ))}
-              </div>
+            <Field label={<span data-help="money.category">Category</span>}>
+              {!showCats ? (
+                <button type="button" aria-expanded={false} onClick={() => setCatOpen(true)}
+                  className="flex h-11 w-full items-center gap-2.5 rounded-lg border border-rule-strong bg-sheet px-3 text-left transition-colors hover:bg-sunk/60">
+                  {cat && <Dot color={cat.color} className="size-2.5" />}
+                  <span className={cn('min-w-0 flex-1 truncate', !cat && 'text-faint')}>{cat?.name ?? 'No category'}</span>
+                  <span className="text-sm text-slate">Change</span>
+                  <ChevronDown className="size-4 shrink-0 text-faint" aria-hidden />
+                </button>
+              ) : (
+                <div className="ledger overflow-hidden rounded-2xl bg-sheet">
+                  <ChoiceList
+                    label="Category"
+                    className="rounded-none bg-transparent"
+                    value={f.category_id}
+                    onChange={(v) => { set({ category_id: v }); setCatOpen(false) }}
+                    options={[
+                      { value: '', label: 'No category' },
+                      ...cats.map((c) => ({ value: c.id, label: c.name, icon: <Dot color={c.color} className="size-2.5" /> })),
+                    ]}
+                  />
+                  {can('settings.manage') && (newCat === null ? (
+                    <button type="button" data-help="money.category.new" onClick={() => setNewCat('')}
+                      className="flex w-full items-center gap-3 px-4 py-3 text-left text-slate transition-colors hover:bg-sunk/60 hover:text-ink">
+                      <Plus className="size-[18px] shrink-0" /> New category
+                    </button>
+                  ) : (
+                    <div className="flex items-center gap-2 py-2 pr-2 pl-3">
+                      <input autoFocus value={newCat} onChange={(e) => setNewCat(e.target.value)} aria-label="New category name"
+                        onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addCategory() } if (e.key === 'Escape') setNewCat(null) }}
+                        placeholder="Category name"
+                        className="h-10 min-w-0 flex-1 rounded-lg border border-rule-strong bg-sheet px-3 text-base outline-none focus:border-indigo" />
+                      <Button size="sm" variant="primary" disabled={!newCat.trim()} onClick={addCategory}>Add</Button>
+                      <IconButton size="sm" label="Cancel" onClick={() => setNewCat(null)}><X className="size-4" /></IconButton>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Field>
           )}
 
           <Input label={k === 'income' ? 'What was it for?' : k === 'expense' ? 'What did you pay for?' : 'Description'} value={f.title} onChange={(e) => set({ title: e.target.value })}
             placeholder={k === 'income' ? 'e.g. POS system advance' : k === 'expense' ? 'e.g. December salaries' : 'Optional'} />
 
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="Date" type="date" value={f.txn_date} onChange={(e) => set({ txn_date: e.target.value })} max="2999-12-31" />
-            {!noAccount && (
-              <Select label={accountLabel} value={f.account_id} onChange={(e) => set({ account_id: e.target.value })} placeholder="Choose">
-                {activeAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
-              </Select>
-            )}
-          </div>
+          <Input label="Date" type="date" value={f.txn_date} onChange={(e) => set({ txn_date: e.target.value })} max="2999-12-31" />
+          {!noAccount && (
+            <Select label={accountLabel} value={f.account_id} onChange={(e) => set({ account_id: e.target.value })} placeholder="Choose">
+              {activeAccounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
+            </Select>
+          )}
 
           {k === 'transfer' && (
             <Select label="To" value={f.to_account_id} onChange={(e) => set({ to_account_id: e.target.value })} placeholder="Choose">
@@ -297,24 +319,22 @@ export default function TxnSheet({ open, onClose, kind, preset, edit }: { open: 
             </Select>
           )}
 
-          <button type="button" onClick={() => setMore(!more)} className="flex items-center gap-1 self-start text-sm font-medium text-slate hover:text-ink">
+          <button type="button" data-help="money.txn.more" aria-expanded={more} onClick={() => setMore(!more)} className="flex items-center gap-1 self-start text-sm font-medium text-slate hover:text-ink">
             <ChevronDown className={cn('size-4 transition-transform', more && 'rotate-180')} /> Note, reference, currency, receipt
           </button>
           {more && (
             <div className="flex flex-col gap-4">
               <Textarea label="Note" value={f.notes} onChange={(e) => set({ notes: e.target.value })} rows={2} />
               <Input label="Reference" placeholder="Invoice or receipt number" value={f.reference} onChange={(e) => set({ reference: e.target.value })} />
-              <div className="grid grid-cols-2 gap-3">
-                <Select label="Currency" value={f.currency} onChange={(e) => set({ currency: e.target.value })}>
-                  {currencies.map((c) => <option key={c}>{c}</option>)}
-                </Select>
-                {foreign && (
-                  <Input label={`1 ${f.currency} = ? ${baseCurrency()}`} inputMode="decimal" value={f.fx_rate} onChange={(e) => set({ fx_rate: e.target.value.replace(/[^\d.]/g, '') })} placeholder="e.g. 280.50" />
-                )}
-              </div>
+              <Select label="Currency" value={f.currency} onChange={(e) => set({ currency: e.target.value })}>
+                {currencies.map((c) => <option key={c}>{c}</option>)}
+              </Select>
+              {foreign && (
+                <Input label={`1 ${f.currency} = ? ${baseCurrency()}`} inputMode="decimal" value={f.fx_rate} onChange={(e) => set({ fx_rate: e.target.value.replace(/[^\d.]/g, '') })} placeholder="e.g. 280.50" />
+              )}
               <div>
                 <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple hidden onChange={(e) => setFiles([...files, ...Array.from(e.target.files ?? [])])} />
-                <Button variant="secondary" size="sm" icon={<Paperclip className="size-4" />} onClick={() => fileRef.current?.click()}>Attach receipt</Button>
+                <Button variant="secondary" size="sm" icon={<Paperclip className="size-4" />} data-help="money.txn.attach" onClick={() => fileRef.current?.click()}>Attach receipt</Button>
                 {files.map((file, i) => (
                   <div key={i} className="mt-2 flex items-center gap-2 text-sm">
                     <Paperclip className="size-3.5 text-faint" />

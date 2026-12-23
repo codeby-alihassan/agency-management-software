@@ -12,18 +12,23 @@ const parts = [
   { key: 'opening', label: 'Opening balance', color: 'var(--faint)', help: 'What was there when you started.' },
 ] as const
 
-/** The cash, broken down by whose it is. Sum of parts = cash + credit given + advances. */
-export function WhoseMoney({ position, compact, className }: { position: Position; compact?: boolean; className?: string }) {
+/**
+ * The cash, broken down by whose it is, one line under another. The parts add up to the cash plus
+ * money that is out with someone else (credit given and owner advances), which is listed last.
+ */
+export function WhoseMoney({ position, className }: { position: Position; className?: string }) {
   const rows = parts.map((p) => ({ ...p, value: position[p.key] })).filter((r) => r.value !== 0)
   const positive = rows.filter((r) => r.value > 0)
   const total = positive.reduce((s, r) => s + r.value, 0)
   const outside = [
-    position.credit_given > 0 && { label: 'Lent out', value: position.credit_given },
-    position.advances > 0 && { label: 'Owner advances', value: position.advances },
-  ].filter(Boolean) as { label: string; value: number }[]
+    position.credit_given > 0 && { key: 'lent', label: 'Lent out', value: position.credit_given },
+    position.advances > 0 && { key: 'advances', label: 'Owner advances', value: position.advances },
+  ].filter(Boolean) as { key: string; label: string; value: number }[]
+
+  if (!rows.length) return <p className={cn('text-sm text-slate', className)}>Nothing to show yet. Add your first entries and this fills in.</p>
 
   return (
-    <div className={cn('flex flex-col gap-3', className)}>
+    <div className={cn('flex flex-col gap-4', className)}>
       {total > 0 && (
         <div className="flex h-3 w-full gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Breakdown of whose money the cash is">
           {positive.map((r, i) => (
@@ -38,24 +43,33 @@ export function WhoseMoney({ position, compact, className }: { position: Positio
           ))}
         </div>
       )}
-      <ul className={cn('grid gap-x-6', compact ? 'gap-y-1.5' : 'gap-y-0 sm:grid-cols-2')}>
+      <ul className="ledger -my-1">
         {rows.map((r) => (
-          <li key={r.key} className={cn('flex items-baseline justify-between gap-3', !compact && 'border-b border-rule py-2.5')}>
-            <span className="flex min-w-0 items-baseline gap-2">
-              <span className="size-2 shrink-0 translate-y-[-1px] rounded-full" style={{ background: r.color }} />
+          <li key={r.key} data-help={`money.whose.${r.key}`} className="flex items-start justify-between gap-4 py-3">
+            <span className="flex min-w-0 items-start gap-2.5">
+              <span className="mt-[7px] size-2 shrink-0 rounded-full" style={{ background: r.color }} />
               <span className="min-w-0">
-                <span className={cn('block truncate', compact ? 'text-sm text-slate' : '')}>{r.label}</span>
-                {!compact && <span className="block text-sm text-faint">{r.help}</span>}
+                <span className="block">{r.label}</span>
+                <span className="block text-sm text-faint">{r.help}</span>
               </span>
             </span>
-            <span className={cn('num shrink-0 font-medium', r.value < 0 && 'text-khata', compact && 'text-sm')}>{money(r.value)}</span>
+            <span className={cn('num shrink-0 font-medium', r.value < 0 && 'text-khata')}>{money(r.value)}</span>
           </li>
         ))}
       </ul>
-      {!compact && outside.length > 0 && (
-        <p className="text-sm text-slate">
-          Not in your accounts right now: {outside.map((o) => `${o.label.toLowerCase()} ${money(o.value)}`).join(', ')}.
-        </p>
+      {outside.length > 0 && (
+        <div className="rounded-xl bg-sunk/60 px-4 py-3" data-help="money.whose.outside">
+          <p className="text-sm font-medium">Not in your accounts right now</p>
+          <p className="text-sm text-slate">Counted above, but the money is with someone else.</p>
+          <ul className="mt-2 flex flex-col gap-1">
+            {outside.map((o) => (
+              <li key={o.key} className="flex items-baseline justify-between gap-4 text-sm">
+                <span className="text-slate">{o.label}</span>
+                <span className="num font-medium">{money(o.value)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )

@@ -1,19 +1,4 @@
-import { SubNav } from '@/app/AppShell'
 import type { CalEvent, Doc, Goal } from '@/lib/types'
-
-export function PlanNav() {
-  return (
-    <SubNav links={[
-      { to: '/plan', label: 'Overview', end: true },
-      { to: '/plan/tasks', label: 'Tasks' },
-      { to: '/plan/calendar', label: 'Calendar' },
-      { to: '/plan/goals', label: 'Goals' },
-      { to: '/plan/meetings', label: 'Meetings' },
-      { to: '/plan/decisions', label: 'Decisions' },
-      { to: '/plan/docs', label: 'Plans and docs' },
-    ]} />
-  )
-}
 
 export const goalMetrics: Record<Goal['metric'], { label: string; money: boolean; hint: string }> = {
   revenue: { label: 'Sales (money in)', money: true, hint: 'Counts income entries in the goal’s dates' },

@@ -9,7 +9,7 @@ import { ago, dateTime, day, today } from '@/lib/dates'
 import { money } from '@/lib/money'
 import { Button } from '@/components/ui/button'
 import { Panel, Section, Skeleton } from '@/components/ui/bits'
-import { cn } from '@/lib/cn'
+import { ActionRow } from './shared'
 
 const nouns: Record<string, string> = {
   clients: 'Client', products: 'Product', projects: 'Project', milestones: 'Payment step', ideas: 'Idea', tasks: 'Task', goals: 'Goal',
@@ -50,10 +50,11 @@ function Export() {
     }
   }
   return (
-    <Section title="Backup" sub="Download everything: money, projects, ideas, plans and settings, as one file. Voice notes and attachments are not included.">
-      <div className="flex flex-wrap gap-2">
-        <Button icon={<Download className="size-4" />} loading={busy} onClick={run}>Download backup</Button>
-      </div>
+    <Section title="Backup" sub="Everything the company has in the app, as one file you keep yourself.">
+      <Panel className="overflow-hidden">
+        <ActionRow icon={<Download />} label="Download backup" hint="Money, projects, ideas, plans and settings. Voice notes and attachments are not included."
+          loading={busy} onClick={run} help="settings.data.export" />
+      </Panel>
       <p className="px-1 text-sm text-slate">For a spreadsheet of money entries, use Download CSV in Money, History.</p>
     </Section>
   )
@@ -67,7 +68,7 @@ function Trash() {
   const restore = useAction<{ link: string | null }>('restore_record', { success: 'Restored', onSuccess: (r) => r.link && nav(r.link) })
   return (
     <Section title="Recently deleted" sub="Deleted things stay here for 30 days. Money entries are never deleted, only voided, so they don’t appear here.">
-      {q.isPending ? <Skeleton className="h-20" /> : (
+      {q.isPending ? <Skeleton className="h-20 rounded-2xl" /> : (
         <Panel className="ledger overflow-hidden">
           {(q.data ?? []).map((t) => (
             <div key={t.type + t.id} className="flex items-center gap-3 px-4 py-3">
@@ -75,7 +76,7 @@ function Trash() {
                 <span className="block truncate font-medium">{t.title || 'Untitled'}</span>
                 <span className="block text-sm text-slate">{nouns[t.type] ?? t.type} · deleted {ago(t.deleted_at)}</span>
               </span>
-              <Button size="sm" icon={<RotateCcw className="size-4" />} loading={restore.isPending && restore.variables?.id === t.id} onClick={() => restore.mutate({ type: t.type, id: t.id })}>Restore</Button>
+              <Button size="sm" icon={<RotateCcw className="size-4" />} loading={restore.isPending && restore.variables?.id === t.id} onClick={() => restore.mutate({ type: t.type, id: t.id })} data-help="settings.data.restore">Restore</Button>
             </div>
           ))}
           {!q.data?.length && <p className="px-4 py-6 text-center text-slate">Nothing deleted in the last 30 days.</p>}
@@ -129,7 +130,7 @@ function ChangeLog() {
   const rows = q.data?.pages.flat() ?? []
   return (
     <Section title="Every change" sub="Who added, changed, voided or deleted what, and when. This list can’t be edited.">
-      {q.isPending ? <Skeleton className="h-40" /> : (
+      {q.isPending ? <Skeleton className="h-40 rounded-2xl" /> : (
         <Panel className="ledger overflow-hidden">
           {rows.map((r) => {
             const diff = changes(r)
@@ -145,11 +146,11 @@ function ChangeLog() {
                   <time className="shrink-0 text-sm text-slate" dateTime={r.at} title={dateTime(r.at)}>{ago(r.at)}</time>
                 </button>
                 {open === r.id && (
-                  <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-lg bg-sunk px-3 py-2 text-sm">
+                  <dl className="mt-2 flex flex-col gap-2 rounded-xl bg-sunk px-3 py-2.5 text-sm">
                     {diff.map((d) => (
-                      <div key={d.k} className="contents">
-                        <dt className="text-slate first-letter:uppercase">{d.k}</dt>
-                        <dd className="min-w-0 break-words"><span className="text-faint line-through">{d.from}</span> <span className={cn('text-ink')}>{d.to}</span></dd>
+                      <div key={d.k}>
+                        <dt className="text-xs text-slate first-letter:uppercase">{d.k}</dt>
+                        <dd className="min-w-0 break-words"><span className="text-faint line-through">{d.from}</span> <span className="text-ink">{d.to}</span></dd>
                       </div>
                     ))}
                   </dl>
@@ -160,7 +161,7 @@ function ChangeLog() {
           {!rows.length && <p className="px-4 py-6 text-center text-slate">No changes yet.</p>}
         </Panel>
       )}
-      {q.hasNextPage && <Button className="self-start" loading={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>Show older</Button>}
+      {q.hasNextPage && <Button block loading={q.isFetchingNextPage} onClick={() => q.fetchNextPage()} data-help="settings.data.show_older">Show older</Button>}
     </Section>
   )
 }

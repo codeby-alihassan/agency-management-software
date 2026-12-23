@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { Lock, Plus } from 'lucide-react'
+import { Lock, Plus, UserPlus } from 'lucide-react'
 import { useAction } from '@/lib/api'
 import { useCompany } from '@/lib/session'
 import { ago } from '@/lib/dates'
@@ -13,7 +13,7 @@ import { Avatar, Chip, Panel, Section } from '@/components/ui/bits'
 import { Menu } from '@/components/ui/menu'
 import { Sheet } from '@/components/ui/sheet'
 import { useConfirm } from '@/components/ui/confirm'
-import { expandPerms, hasPerm, permissionGroups } from './shared'
+import { ActionRow, expandPerms, hasPerm, permissionGroups } from './shared'
 
 export default function People() {
   const { members, roles, me, backend } = useCompany()
@@ -26,27 +26,29 @@ export default function People() {
 
   return (
     <div className="flex flex-col gap-8">
-      <Section title="People" sub="Everyone who can sign in to this company."
-        action={<Button size="sm" icon={<Plus className="size-4" />} onClick={() => setInviting(true)}>Add a person</Button>}>
+      <Section title="People" sub="Everyone who can sign in to this company, and the role each one has.">
         <Panel className="ledger overflow-hidden">
           {sorted.map((m) => (
-            <div key={m.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
+            <div key={m.id} className="flex items-start gap-3 px-4 py-3">
               <Avatar name={m.full_name} color={m.color} size={36} />
-              <span className="min-w-0 flex-1">
-                <span className="flex items-center gap-2 font-medium"><span className="truncate">{m.full_name}</span>{m.id === me.id && <span className="shrink-0 text-sm font-normal text-slate">(you)</span>}</span>
-                <span className="block truncate text-sm text-slate">
-                  {[loginName(m.email), m.status === 'invited' ? 'hasn\u2019t signed in yet' : m.status === 'disabled' ? 'turned off' : m.last_seen_at && `seen ${ago(m.last_seen_at)}`].filter(Boolean).join(' · ')}
-                </span>
-              </span>
-              {m.status !== 'active' && <Chip tone={m.status === 'invited' ? 'warn' : 'neutral'}>{m.status === 'invited' ? 'Invited' : 'Off'}</Chip>}
-              {/* on a phone the role picker sits under the name */}
-              <div className="flex w-full items-center gap-1 pl-12 sm:w-auto sm:pl-0">
-                <select aria-label={`Role for ${m.full_name}`} value={m.role_id ?? ''} disabled={save.isPending}
-                  onChange={(e) => save.mutate({ id: m.id, version: m.version, role_id: e.target.value })}
-                  className="h-9 flex-1 rounded-lg border border-rule-strong bg-sheet px-2 text-sm sm:flex-none">
-                  {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
-                </select>
-                {m.id !== me.id ? (
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <span className="truncate font-medium">{m.full_name}</span>
+                  {m.id === me.id && <span className="shrink-0 text-sm text-slate">(you)</span>}
+                  {m.status !== 'active' && <Chip tone={m.status === 'invited' ? 'warn' : 'neutral'}>{m.status === 'invited' ? 'Invited' : 'Off'}</Chip>}
+                </div>
+                <p className="truncate text-sm text-slate">
+                  {[loginName(m.email), m.status === 'invited' ? 'hasn’t signed in yet' : m.status === 'disabled' ? 'turned off' : m.last_seen_at && `seen ${ago(m.last_seen_at)}`].filter(Boolean).join(' · ')}
+                </p>
+                <div className="mt-2 max-w-64">
+                  <Select aria-label={`Role for ${m.full_name}`} value={m.role_id ?? ''} disabled={save.isPending} className="h-9 text-sm"
+                    onChange={(e) => save.mutate({ id: m.id, version: m.version, role_id: e.target.value })}>
+                    {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+                  </Select>
+                </div>
+              </div>
+              {m.id !== me.id && (
+                <div className="-mt-1 -mr-2 shrink-0">
                   <Menu items={[
                     { label: 'Turn off access', hidden: m.status === 'disabled', danger: true, onSelect: async () => {
                       if (await confirm({ title: `Turn off ${m.full_name}'s access?`, body: 'They can no longer sign in. Everything they added stays.', confirm: 'Turn off', danger: true })) save.mutate({ id: m.id, version: m.version, status: 'disabled' })
@@ -54,10 +56,11 @@ export default function People() {
                     { label: 'Turn access back on', hidden: m.status !== 'disabled', onSelect: () => save.mutate({ id: m.id, version: m.version, status: 'active' }) },
                     { label: 'Set a new password', hidden: backend.mode !== 'cloud' || !m.email || m.status === 'disabled', onSelect: () => setPasswordFor(m) },
                   ]} />
-                ) : <span className="size-10 shrink-0" />}
-              </div>
+                </div>
+              )}
             </div>
           ))}
+          <ActionRow tone="add" icon={<UserPlus />} label="Add a person" hint="Give someone a login and a role." help="settings.people.add" onClick={() => setInviting(true)} />
         </Panel>
         <p className="px-1 text-sm text-slate">
           {backend.mode === 'cloud'
@@ -66,13 +69,14 @@ export default function People() {
         </p>
       </Section>
 
-      <Section title="Roles" sub="What each role can see and do." action={<Button size="sm" icon={<Plus className="size-4" />} onClick={() => setRole('new')}>New role</Button>}>
+      <Section title="Roles" sub="What each role can see and do.">
         <Panel className="ledger overflow-hidden">
           {roles.map((r) => {
             const count = members.filter((m) => m.role_id === r.id && m.status !== 'disabled').length
             const locked = r.is_system && r.name === 'Admin'
             return (
-              <button key={r.id} type="button" disabled={locked} onClick={() => setRole(r)} className="flex w-full items-start gap-3 px-4 py-3 text-left enabled:hover:bg-sunk/60">
+              <button key={r.id} type="button" disabled={locked} onClick={() => setRole(r)} data-help="settings.people.role"
+                className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors enabled:hover:bg-sunk/60 enabled:active:bg-sunk">
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-2 font-medium">{r.name}{locked && <Lock className="size-3.5 text-faint" aria-label="Can't be changed" />}</span>
                   <span className="block text-sm text-slate">{r.description ?? summary(r.permissions)}</span>
@@ -81,6 +85,7 @@ export default function People() {
               </button>
             )
           })}
+          <ActionRow tone="add" icon={<Plus />} label="New role" hint="Choose what its people can see and do." help="settings.people.new_role" onClick={() => setRole('new')} />
         </Panel>
       </Section>
 
@@ -178,7 +183,7 @@ function PasswordSheet({ member, onClose }: { member: Member; onClose: () => voi
 
   return (
     <Sheet open onOpenChange={(v) => !v && onClose()} title={`New password for ${member.full_name}`}
-      footer={<Button variant="primary" size="lg" block loading={busy} disabled={pw.length < MIN_PASSWORD} onClick={save}>Save password</Button>}>
+      footer={<Button variant="primary" size="lg" block loading={busy} disabled={pw.length < MIN_PASSWORD} onClick={save} data-help="settings.people.set_password">Save password</Button>}>
       <div className="flex flex-col gap-4">
         <p className="text-slate">
           They sign in as <span className="font-medium text-ink">{loginName(member.email)}</span> with this password, then choose their own. Tell them the password yourself.
@@ -210,7 +215,10 @@ function RoleSheet({ role, onClose }: { role?: Role; onClose: () => void }) {
       footer={
         <div className="flex gap-2">
           {role && !role.is_system && (
-            <Button variant="quiet" size="lg" onClick={async () => { if (await confirm({ title: `Delete the ${role.name} role?`, confirm: 'Delete', danger: true })) del.mutate({ id: role.id }) }}>Delete</Button>
+            <Button variant="quiet" size="lg" loading={del.isPending} data-help="settings.people.delete_role"
+              onClick={async () => { if (await confirm({ title: `Delete the ${role.name} role?`, confirm: 'Delete', danger: true })) del.mutate({ id: role.id }) }}>
+              Delete role
+            </Button>
           )}
           <Button variant="primary" size="lg" block loading={save.isPending} disabled={!name.trim()}
             onClick={() => save.mutate({ ...(role ? { id: role.id, version: role.version } : {}), name: name.trim(), description: description.trim() || null, permissions: perms })}>
@@ -218,16 +226,16 @@ function RoleSheet({ role, onClose }: { role?: Role; onClose: () => void }) {
           </Button>
         </div>
       }>
-      <div className="flex flex-col gap-4">
+      <div className="flex flex-col gap-5">
         <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Designer" autoFocus={!role} />
         <Textarea label="Description" value={description} onChange={(e) => setDescription(e.target.value)} rows={2} />
         {permissionGroups.map((g) => (
           <fieldset key={g.label}>
-            <legend className="mb-1.5 text-sm font-semibold">{g.label}</legend>
-            <div className="flex flex-col gap-1">
+            <legend className="mb-1.5 px-1 text-sm font-semibold">{g.label}</legend>
+            <div className="ledger overflow-hidden rounded-2xl bg-sheet">
               {g.perms.map((p) => (
-                <label key={p.key} className="flex cursor-pointer items-start gap-3 rounded-lg px-2 py-1.5 hover:bg-sunk/60">
-                  <input type="checkbox" className="mt-1 size-4 accent-[var(--ink)]" checked={perms.includes(p.key)} onChange={() => toggle(p.key)} />
+                <label key={p.key} className="flex cursor-pointer items-start gap-3 px-4 py-3 hover:bg-sunk/60">
+                  <input type="checkbox" className="mt-1 size-4 shrink-0 accent-[var(--ink)]" checked={perms.includes(p.key)} onChange={() => toggle(p.key)} />
                   <span>{p.label}</span>
                 </label>
               ))}

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { money, moneyShort } from '@/lib/money'
-import { monthLabel } from '@/lib/dates'
+import { format, monthLabel, parseISO } from '@/lib/dates'
 import { cn } from '@/lib/cn'
 
 /** Monthly sales vs expenses. Two series in a fixed order (sales left, expenses right), legend, hover tooltip. */
@@ -9,6 +9,14 @@ export function MonthBars({ data, height = 200 }: { data: { month: string; incom
   const max = Math.max(1, ...data.flatMap((d) => [d.income, d.expenses]))
   const ticks = [0, 0.5, 1].map((t) => t * max)
   const h = hover != null ? data[hover] : null
+  // long ranges: name about a dozen months, and say the year when the range spans more than one
+  const step = Math.max(1, Math.ceil(data.length / 12))
+  const years = data.length > 12 && data[0].month.slice(0, 4) !== data[data.length - 1].month.slice(0, 4)
+  const tick = (m: string, i: number) => {
+    if (i % step !== 0) return ''
+    const name = monthLabel(m).slice(0, 3)
+    return years && (i === 0 || m.endsWith('-01') || step >= 12) ? `${name} ’${m.slice(2, 4)}` : name
+  }
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-4 text-sm text-slate">
@@ -19,7 +27,7 @@ export function MonthBars({ data, height = 200 }: { data: { month: string; incom
         <div className="flex flex-col justify-between pb-6 text-right text-2xs text-faint">
           {[...ticks].reverse().map((t, i) => <span key={i} className="num">{moneyShort(t)}</span>)}
         </div>
-        <div className="relative flex flex-1 items-end gap-1 border-b border-rule pb-0" onMouseLeave={() => setHover(null)}>
+        <div className={cn('relative flex flex-1 items-end border-b border-rule pb-0', data.length > 24 ? 'gap-px' : 'gap-1')} onMouseLeave={() => setHover(null)}>
           {[0.5, 1].map((t) => <div key={t} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-rule" style={{ bottom: `calc(${t * 100}% - ${t * 24}px + 24px)` }} />)}
           {data.map((d, i) => (
             <button
@@ -35,13 +43,13 @@ export function MonthBars({ data, height = 200 }: { data: { month: string; incom
                 <div className="w-1/2 max-w-4 rounded-t-[4px]" style={{ height: `${(d.income / max) * 100}%`, minHeight: d.income ? 2 : 0, background: 'var(--chart-in)' }} />
                 <div className="w-1/2 max-w-4 rounded-t-[4px]" style={{ height: `${(d.expenses / max) * 100}%`, minHeight: d.expenses ? 2 : 0, background: 'var(--chart-out)' }} />
               </div>
-              <span className="mt-1.5 h-[18px] truncate text-center text-2xs text-faint">{monthLabel(d.month).slice(0, 3)}</span>
+              <span className="mt-1.5 flex h-[18px] justify-center text-2xs whitespace-nowrap text-faint">{tick(d.month, i)}</span>
             </button>
           ))}
           {h && (
             <div className="pointer-events-none absolute top-0 z-10 rounded-lg border border-rule bg-sheet px-3 py-2 text-sm shadow-lift"
               style={{ left: `clamp(0px, calc(${((hover! + 0.5) / data.length) * 100}% - 80px), calc(100% - 170px))`, width: 170 }}>
-              <p className="font-medium">{monthLabel(h.month)}</p>
+              <p className="font-medium">{format(parseISO(`${h.month}-01`), 'MMMM yyyy')}</p>
               <p className="flex justify-between"><span className="text-slate">Sales</span><span className="num">{money(h.income)}</span></p>
               <p className="flex justify-between"><span className="text-slate">Expenses</span><span className="num">{money(h.expenses)}</span></p>
               <p className="flex justify-between border-t border-rule pt-1"><span className="text-slate">Profit</span><span className="num">{money(h.income - h.expenses)}</span></p>

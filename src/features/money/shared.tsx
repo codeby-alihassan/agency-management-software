@@ -1,11 +1,11 @@
+import { useSearchParams } from 'react-router'
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, Banknote, HandCoins, Landmark, PiggyBank, Receipt, UserMinus, UserPlus, Undo2, Vault, Wallet, Lock } from 'lucide-react'
-import type { TxnKind, Txn } from '@/lib/types'
+import type { Account, TxnKind, Txn } from '@/lib/types'
 import { day } from '@/lib/dates'
 import { money } from '@/lib/money'
-import { Amount } from '@/components/ui/bits'
+import { Amount, Empty } from '@/components/ui/bits'
+import { Button } from '@/components/ui/button'
 import { IconBadge, Row } from '@/components/ui/row'
-import { SubNav } from '@/app/AppShell'
-import { useCompany } from '@/lib/session'
 
 export type Dir = 'in' | 'out' | 'move'
 
@@ -26,11 +26,14 @@ export const kinds: Record<TxnKind, { label: string; short: string; dir: Dir; ic
   opening: { label: 'Opening balance', short: 'Opening', dir: 'in', icon: Receipt, help: 'Money that was in the account when you started' },
 }
 
+/** The kinds a person can choose when adding an entry, in the order the form shows them. */
 export const kindGroups: { title: string; kinds: TxnKind[] }[] = [
   { title: 'Money in', kinds: ['income', 'loan_in', 'credit_back', 'owner_invest'] },
   { title: 'Money out', kinds: ['expense', 'payout', 'owner_advance', 'loan_repay', 'credit_out', 'capital_return'] },
   { title: 'Moves', kinds: ['transfer', 'reserve_add', 'reserve_release'] },
 ]
+
+export const accountTypes: Record<Account['type'], string> = { cash: 'Cash', bank: 'Bank', wallet: 'Wallet', online: 'Online', other: 'Other' }
 
 export function signed(t: Pick<Txn, 'kind' | 'base_amount'>) {
   const d = kinds[t.kind].dir
@@ -80,18 +83,32 @@ export function TxnRow({ t, onClick, showDate = true }: { t: Txn; onClick?: () =
   )
 }
 
-export function MoneyNav() {
-  const { can } = useCompany()
+/**
+ * A page filter kept in the address (?key=value), as the menu's sub-pages set it. Anything missing
+ * or not allowed reads as the default.
+ */
+export function useParamChoice<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
+  const [params] = useSearchParams()
+  const v = params.get(key)
+  return v !== null && (allowed as readonly string[]).includes(v) ? (v as T) : fallback
+}
+
+/** A date inside a sentence: "last entry today", "since 3 Dec". */
+export function dayInline(v: string | null | undefined) {
+  const s = day(v)
+  return /^(Today|Yesterday|Tomorrow)$/.test(s) ? s.toLowerCase() : s
+}
+
+/** An owner's share without needless zeros: 50%, 33.33%, 12.5%. */
+export function sharePct(n: number | null | undefined) {
+  return n == null ? '—' : `${Number(Number(n).toFixed(2))}%`
+}
+
+/** Shown when a page's numbers could not be loaded (and nothing was saved from before). */
+export function LoadError({ error, onRetry }: { error: { message: string } | null; onRetry: () => void }) {
   return (
-    <SubNav
-      links={[
-        { to: '/money', label: 'Overview', end: true },
-        { to: '/money/history', label: 'History' },
-        { to: '/money/distributions', label: 'Distributions' },
-        { to: '/money/loans', label: 'Loans & credit' },
-        { to: '/money/bills', label: 'Bills' },
-        { to: '/money/reports', label: 'Reports', hidden: !can('finance.view') },
-      ]}
-    />
+    <Empty title="Couldn't load this page" action={<Button onClick={onRetry}>Try again</Button>}>
+      {error?.message ?? 'Something went wrong.'}
+    </Empty>
   )
 }

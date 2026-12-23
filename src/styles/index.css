@@ -26,6 +26,11 @@
   --indigo: #3b54d9;
   --indigo-soft: #e8ecfc;
   --on-ink: #ffffff;
+  --plum: #7044c9;
+  --plum-soft: #efe9fb;
+  /* navigation layers, darkest at the left like Discord: rail, then the list, then the page */
+  --rail: #e3e6ed;
+  --panel: #eceef3;
   --shadow: 0 1px 2px rgb(19 26 43 / 0.06), 0 8px 24px -12px rgb(19 26 43 / 0.18);
   color-scheme: light;
 }
@@ -49,6 +54,10 @@
   --indigo: #8fa1ff;
   --indigo-soft: #1d2547;
   --on-ink: #0d1322;
+  --plum: #b39cff;
+  --plum-soft: #261d45;
+  --rail: #070b16;
+  --panel: #0a101e;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3), 0 12px 32px -12px rgb(0 0 0 / 0.6);
   color-scheme: dark;
 }
@@ -71,6 +80,10 @@
   --color-indigo: var(--indigo);
   --color-indigo-soft: var(--indigo-soft);
   --color-on-ink: var(--on-ink);
+  --color-plum: var(--plum);
+  --color-plum-soft: var(--plum-soft);
+  --color-rail: var(--rail);
+  --color-panel: var(--panel);
   --shadow-lift: var(--shadow);
 }
 
@@ -191,4 +204,58 @@
   --normal-border: transparent;
   --border-radius: 10px;
   font-family: var(--font-sans);
+}
+
+/* Long-press help (src/lib/help.tsx). Options with help don't select text or open the phone's
+   link menu while held. */
+[data-help] {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+.help-pressing {
+  transition: transform 1.6s var(--ease-out-soft);
+  transform: scale(0.97);
+}
+.help-ring {
+  position: fixed;
+  z-index: 80;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  pointer-events: none;
+  opacity: 0;
+  border-radius: 9999px;
+  background: var(--sheet);
+  box-shadow: var(--shadow);
+  transition: opacity 0.12s;
+}
+.help-ring.on {
+  opacity: 1;
+}
+.help-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.help-ring circle {
+  fill: none;
+  stroke-width: 4;
+}
+.help-ring .track {
+  stroke: var(--sunk);
+}
+.help-ring .fill {
+  stroke: var(--indigo);
+  stroke-linecap: round;
+  stroke-dasharray: 119.4;
+  stroke-dashoffset: 119.4;
+}
+.help-ring.on .fill {
+  animation: help-fill var(--ring-ms, 1800ms) linear forwards;
+}
+@keyframes help-fill {
+  to {
+    stroke-dashoffset: 0;
+  }
 }

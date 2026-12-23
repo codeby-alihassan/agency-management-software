@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { Bell } from 'lucide-react'
+import { Bell, CheckCheck } from 'lucide-react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { call, useApi, useAction } from '@/lib/api'
 import { ago } from '@/lib/dates'
@@ -8,18 +8,25 @@ import { money } from '@/lib/money'
 import type { Activity, Notification } from '@/lib/types'
 import { Page, PageHeader } from '@/components/ui/page'
 import { Button } from '@/components/ui/button'
-import { Avatar, Empty, Panel, RowsSkeleton, Segmented } from '@/components/ui/bits'
+import { Avatar, Empty, Panel, RowsSkeleton } from '@/components/ui/bits'
 import { cn } from '@/lib/cn'
 import { activityText } from './shared'
 
+/**
+ * Two pages at one address: /notifications is what is meant for you, ?tab=activity is everything
+ * that changed in the company. The menu switches between them, so the page has no tabs of its own.
+ */
+const tabs = {
+  mine: { title: 'For me', sub: 'Tasks given to you, replies, voice notes and approvals.' },
+  activity: { title: 'Everything that changed', sub: 'Every entry, idea, task and decision, with who did it.' },
+}
+
 export default function Notifications() {
-  const [params, setParams] = useSearchParams()
+  const [params] = useSearchParams()
   const tab = params.get('tab') === 'activity' ? 'activity' : 'mine'
   return (
     <Page width="narrow">
-      <PageHeader title={tab === 'mine' ? 'Notifications' : 'Activity'} />
-      <Segmented className="mb-4" value={tab} onChange={(v) => setParams(v === 'activity' ? { tab: 'activity' } : {}, { replace: true })}
-        options={[{ value: 'mine', label: 'For me' }, { value: 'activity', label: 'Everything that changed' }]} />
+      <PageHeader title={tabs[tab].title} sub={tabs[tab].sub} />
       {tab === 'mine' ? <Mine /> : <AllActivity />}
     </Page>
   )
@@ -36,17 +43,21 @@ function Mine() {
   if (q.isPending) return <RowsSkeleton />
   const items = q.data?.items ?? []
   if (!items.length) return <Empty icon={<Bell />} title="No notifications">You'll hear here when someone gives you a task, replies to you, records a voice note, or a profit split needs your approval.</Empty>
+  const unread = q.data?.unread ?? 0
   return (
-    <>
-      {(q.data?.unread ?? 0) > 0 && (
-        <div className="mb-3 flex items-center justify-between">
-          <p className="text-sm text-slate">{q.data!.unread} unread</p>
-          <Button size="sm" variant="quiet" loading={readAll.isPending} onClick={() => readAll.mutate({})}>Mark all as read</Button>
+    <div className="flex flex-col gap-3">
+      {unread > 0 && (
+        <div className="flex items-center justify-between gap-3 px-1">
+          <p className="text-sm text-slate">{unread} unread</p>
+          <Button size="sm" variant="quiet" icon={<CheckCheck className="size-4" />} loading={readAll.isPending} onClick={() => readAll.mutate({})} data-help="inbox.mark_all">
+            Mark all as read
+          </Button>
         </div>
       )}
       <Panel className="ledger overflow-hidden">
         {items.map((n) => (
-          <button key={n.id} type="button" onClick={() => open(n)} className={cn('flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-sunk/60', !n.read_at && 'bg-indigo-soft/40')}>
+          <button key={n.id} type="button" onClick={() => open(n)} data-help="inbox.notification"
+            className={cn('flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-sunk/60', !n.read_at && 'bg-indigo-soft/40')}>
             <Avatar name={n.actor_name ?? '?'} color={n.actor_color} size={34} />
             <span className="min-w-0 flex-1">
               <span className={cn('block', !n.read_at && 'font-semibold')}>{n.title}</span>
@@ -57,7 +68,7 @@ function Mine() {
           </button>
         ))}
       </Panel>
-    </>
+    </div>
   )
 }
 
@@ -73,10 +84,10 @@ function AllActivity() {
   const items = q.data?.pages.flat() ?? []
   if (!items.length) return <Empty title="Nothing has happened yet">Every entry, idea, task and decision shows up here, with who did it.</Empty>
   return (
-    <>
+    <div className="flex flex-col gap-4">
       <Panel className="ledger overflow-hidden">
         {items.map((a) => (
-          <Link key={a.id} to={a.link || '#'} className="flex items-start gap-3 px-4 py-3 hover:bg-sunk/60">
+          <Link key={a.id} to={a.link || '#'} data-help="inbox.activity" className="flex items-start gap-3 px-4 py-3 hover:bg-sunk/60">
             <Avatar name={a.actor_name ?? '?'} color={a.actor_color} size={32} />
             <span className="min-w-0 flex-1">
               <span className="block text-sm text-slate">{activityText(a)}</span>
@@ -89,7 +100,7 @@ function AllActivity() {
           </Link>
         ))}
       </Panel>
-      {q.hasNextPage && <Button className="mt-4" block loading={q.isFetchingNextPage} onClick={() => q.fetchNextPage()}>Show older</Button>}
-    </>
+      {q.hasNextPage && <Button block loading={q.isFetchingNextPage} onClick={() => q.fetchNextPage()} data-help="inbox.show_older">Show older</Button>}
+    </div>
   )
 }

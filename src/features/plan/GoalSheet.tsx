@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { endOfMonth, endOfQuarter, endOfYear, startOfMonth, startOfQuarter, startOfYear } from 'date-fns'
+import { endOfMonth, endOfQuarter, endOfYear, format, startOfMonth, startOfQuarter, startOfYear } from 'date-fns'
 import { useAction } from '@/lib/api'
 import { useCompany } from '@/lib/session'
 import { iso } from '@/lib/dates'
@@ -9,8 +9,10 @@ import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/field'
 import { AmountInput } from '@/components/ui/amount-input'
 import { useConfirm } from '@/components/ui/confirm'
-import { cn } from '@/lib/cn'
+import { ChoiceList } from '@/components/ui/bits'
 import { goalMetrics } from './shared'
+
+type Period = 'month' | 'quarter' | 'year' | 'custom'
 
 export default function GoalSheet({ open, onClose, edit }: { open: boolean; onClose: () => void; edit?: Goal }) {
   const { members, can } = useCompany()
@@ -31,11 +33,21 @@ export default function GoalSheet({ open, onClose, edit }: { open: boolean; onCl
   const save = useAction<Goal>('save_goal', { success: edit ? 'Saved' : 'Goal set', onSuccess: onClose })
   const del = useAction('delete_record', { success: 'Goal deleted', onSuccess: onClose })
   const money = goalMetrics[f.metric].money
-  const periods = [
-    { label: 'This month', from: startOfMonth(now), to: endOfMonth(now) },
-    { label: 'This quarter', from: startOfQuarter(now), to: endOfQuarter(now) },
-    { label: 'This year', from: startOfYear(now), to: endOfYear(now) },
+  const periods: { value: Exclude<Period, 'custom'>; label: string; from: Date; to: Date }[] = [
+    { value: 'month', label: 'This month', from: startOfMonth(now), to: endOfMonth(now) },
+    { value: 'quarter', label: 'This quarter', from: startOfQuarter(now), to: endOfQuarter(now) },
+    { value: 'year', label: 'This year', from: startOfYear(now), to: endOfYear(now) },
   ]
+  const matched = periods.find((p) => f.start_date === iso(p.from) && f.end_date === iso(p.to))
+  // "Other dates" stays picked once chosen, even if the dates happen to match a period
+  const [custom, setCustom] = useState(false)
+  const period: Period = custom || !matched ? 'custom' : matched.value
+  function pickPeriod(v: Period) {
+    if (v === 'custom') return setCustom(true)
+    const p = periods.find((x) => x.value === v)!
+    setCustom(false)
+    setF((x) => ({ ...x, start_date: iso(p.from), end_date: iso(p.to) }))
+  }
   const metrics = Object.entries(goalMetrics).filter(([, m]) => !m.money || can('finance.view'))
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={edit ? 'Edit goal' : 'New goal'}
@@ -53,25 +65,27 @@ export default function GoalSheet({ open, onClose, edit }: { open: boolean; onCl
         <Select label="Measure it by" value={f.metric} onChange={(e) => set('metric', e.target.value as Goal['metric'])} hint={goalMetrics[f.metric].hint}>
           {metrics.map(([v, m]) => <option key={v} value={v}>{m.label}</option>)}
         </Select>
-        <div className="grid grid-cols-2 gap-3">
-          {money
-            ? <AmountInput size="md" label="Target" value={f.target} onChange={(v) => set('target', v)} />
-            : <Input label="Target" type="number" min={1} value={f.target ?? ''} onChange={(e) => set('target', e.target.value === '' ? null : Math.round(Number(e.target.value)))} />}
-          {f.metric === 'manual' && <Input label="Unit" value={f.unit} onChange={(e) => set('unit', e.target.value)} placeholder="e.g. demos, followers" />}
-        </div>
+        {money
+          ? <AmountInput size="md" label="Target" value={f.target} onChange={(v) => set('target', v)} />
+          : <Input label="Target" type="number" inputMode="numeric" min={1} value={f.target ?? ''} onChange={(e) => set('target', e.target.value === '' ? null : Math.round(Number(e.target.value)))} />}
+        {f.metric === 'manual' && <Input label="Unit" value={f.unit} onChange={(e) => set('unit', e.target.value)} placeholder="e.g. demos, followers" />}
         <div>
           <p className="mb-1.5 text-sm font-medium text-slate">Period</p>
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            {periods.map((p) => {
-              const on = f.start_date === iso(p.from) && f.end_date === iso(p.to)
-              return <button key={p.label} type="button" aria-pressed={on} onClick={() => setF((x) => ({ ...x, start_date: iso(p.from), end_date: iso(p.to) }))}
-                className={cn('h-8 rounded-full px-3 text-sm', on ? 'bg-ink text-on-ink' : 'bg-sunk text-slate hover:text-ink')}>{p.label}</button>
-            })}
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Input label="From" type="date" value={f.start_date} onChange={(e) => set('start_date', e.target.value)} />
-            <Input label="To" type="date" value={f.end_date} onChange={(e) => set('end_date', e.target.value)} />
-          </div>
+          <ChoiceList<Period>
+            label="Period"
+            value={period}
+            onChange={pickPeriod}
+            options={[
+              ...periods.map((p) => ({ value: p.value, label: p.label, hint: `${format(p.from, 'd MMM')} to ${format(p.to, 'd MMM yyyy')}` })),
+              { value: 'custom' as const, label: 'Other dates', hint: 'Pick your own start and end' },
+            ]}
+          />
+          {period === 'custom' && (
+            <div className="mt-3 flex flex-col gap-3">
+              <Input label="From" type="date" value={f.start_date} onChange={(e) => set('start_date', e.target.value)} />
+              <Input label="To" type="date" value={f.end_date} min={f.start_date} onChange={(e) => set('end_date', e.target.value)} />
+            </div>
+          )}
         </div>
         <Select label="Who's responsible" value={f.owner_member_id} onChange={(e) => set('owner_member_id', e.target.value)} placeholder="Everyone">
           {members.filter((m) => m.status !== 'disabled').map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}

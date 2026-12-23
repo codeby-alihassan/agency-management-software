@@ -7,12 +7,13 @@ import { dateTime, dayLong } from '@/lib/dates'
 import type { Txn } from '@/lib/types'
 import { Sheet } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
-import { Chip, Kv, Skeleton } from '@/components/ui/bits'
+import { Kv, Skeleton } from '@/components/ui/bits'
+import { Dot } from '@/components/ui/row'
 import { useConfirm } from '@/components/ui/confirm'
 import { Attachments } from '@/components/shared/Attachments'
 import { cn } from '@/lib/cn'
 import { quick } from '@/app/quick'
-import { kinds, txnTitle } from './shared'
+import { kinds, LoadError, txnTitle } from './shared'
 
 const ledgerName = (key: string) => {
   const [k] = key.split(':')
@@ -52,39 +53,40 @@ export function TxnDetail({ id, onClose }: { id: string | null; onClose: () => v
       description={t ? `${k?.label} #${t.number}` : undefined}
       footer={t && canEdit && t.status === 'posted' ? (
         <div className="flex flex-wrap gap-2">
-          {!locked && <Button icon={<Pencil className="size-4" />} onClick={() => { onClose(); quick.open({ type: 'txn', edit: t }) }}>Edit</Button>}
-          <Button variant="quiet" icon={<Copy className="size-4" />} onClick={() => {
+          {!locked && <Button icon={<Pencil className="size-4" />} data-help="money.txn.edit" onClick={() => { onClose(); quick.open({ type: 'txn', edit: t }) }}>Edit</Button>}
+          <Button variant="quiet" icon={<Copy className="size-4" />} data-help="money.txn.repeat" onClick={() => {
             onClose()
             const { id: _i, number: _n, version: _v, status: _s, settled_in: _x, ...rest } = t
             void _i; void _n; void _v; void _s; void _x
             quick.open({ type: 'txn', kind: t.kind, preset: { ...rest, txn_date: undefined } })
           }}>Repeat</Button>
-          {!locked && <Button variant="quiet" className="ml-auto text-khata" icon={<Ban className="size-4" />} loading={voidTxn.isPending} onClick={doVoid}>Void</Button>}
+          {!locked && <Button variant="quiet" className="ml-auto text-khata" icon={<Ban className="size-4" />} loading={voidTxn.isPending} data-help="money.txn.void" onClick={doVoid}>Void</Button>}
         </div>
       ) : undefined}
     >
-      {!t ? <Skeleton className="h-60" /> : (
+      {!t ? (q.isError ? <LoadError error={q.error} onRetry={() => q.refetch()} /> : <Skeleton className="h-60" />) : (
         <div className="flex flex-col gap-5">
           <div>
             <p className={cn('num text-4xl font-semibold tracking-tight', t.status === 'void' && 'line-through opacity-50', k?.dir === 'in' && 'text-rupee', k?.dir === 'out' && 'text-khata')}>
               {k?.dir === 'in' ? '+' : k?.dir === 'out' ? '−' : ''}{money(t.base_amount)}
             </p>
             {Number(t.fx_rate) !== 1 && <p className="mt-1 text-sm text-slate">{money(t.amount, { currency: t.currency })} at {t.fx_rate}</p>}
-            <div className="mt-3 flex flex-wrap gap-1.5">
-              {t.status === 'void' && <Chip tone="out">Voided</Chip>}
-              {locked && <Chip tone="info"><Lock className="size-3" /> In split #{t.settled_number}</Chip>}
-              {t.category_name && <Chip dot={t.category_color ?? undefined}>{t.category_name}</Chip>}
-            </div>
-            {t.status === 'void' && t.void_reason && <p className="mt-2 rounded-lg bg-khata-soft px-3 py-2 text-sm text-khata">Voided: {t.void_reason}</p>}
+            {t.status === 'void' && (
+              <p className="mt-3 rounded-lg bg-khata-soft px-3 py-2 text-sm text-khata">Voided{t.void_reason ? `: ${t.void_reason}` : ''}</p>
+            )}
             {locked && (
-              <p className="mt-2 text-sm text-slate">
-                This entry was included when profit was split, so it can't be changed. To fix it, void <Link className="text-indigo underline" to={`/money/distributions/${t.settled_in}`}>split #{t.settled_number}</Link> first.
-              </p>
+              <div data-help="money.locked" className="mt-3 flex items-start gap-2.5 rounded-lg bg-indigo-soft px-3 py-2.5 text-sm">
+                <Lock className="mt-0.5 size-4 shrink-0 text-indigo" aria-hidden />
+                <p className="text-slate">
+                  <span className="font-medium text-ink">In profit split #{t.settled_number}.</span> It was counted when profit was split, so it can't be changed. To fix it, void <Link className="text-indigo underline" to={`/money/distributions/${t.settled_in}`}>split #{t.settled_number}</Link> first.
+                </p>
+              </div>
             )}
           </div>
 
           <div className="ledger rounded-xl bg-sheet px-4">
             <Kv k="Date" v={dayLong(t.txn_date)} />
+            {t.category_name && <Kv k="Category" v={<span className="inline-flex items-center gap-2">{t.category_color && <Dot color={t.category_color} />}{t.category_name}</span>} />}
             {t.account_name && <Kv k={t.kind === 'transfer' ? 'From' : k?.dir === 'in' ? 'Into' : 'From'} v={t.account_name} />}
             {t.to_account_name && <Kv k="To" v={t.to_account_name} />}
             {t.owner_name && <Kv k="Owner" v={<Link className="text-indigo" to={`/money/owners/${t.owner_id}`}>{t.owner_name}</Link>} />}
@@ -100,7 +102,7 @@ export function TxnDetail({ id, onClose }: { id: string | null; onClose: () => v
           <Attachments entityType="transactions" entityId={t.id} canEdit={canEdit && t.status === 'posted'} title="Receipts and files" />
 
           <details className="group rounded-xl bg-sheet px-4 py-3">
-            <summary className="cursor-pointer text-sm font-medium text-slate">How this changes the books</summary>
+            <summary className="cursor-pointer text-sm font-medium text-slate" data-help="money.txn.books">How this changes the books</summary>
             <ul className="mt-2 flex flex-col gap-1 text-sm">
               {(t.journal ?? []).map((j, i) => (
                 <li key={i} className="flex justify-between gap-3">

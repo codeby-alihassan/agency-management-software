@@ -8,8 +8,10 @@ import type { Account } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/field'
 import { AmountInput } from '@/components/ui/amount-input'
-import { Chip, Panel, Section } from '@/components/ui/bits'
+import { Panel, Section } from '@/components/ui/bits'
+import { IconBadge } from '@/components/ui/row'
 import { Sheet } from '@/components/ui/sheet'
+import { ActionRow } from './shared'
 
 const types: Record<Account['type'], { label: string; icon: typeof Wallet }> = {
   cash: { label: 'Cash', icon: Banknote },
@@ -24,29 +26,37 @@ export default function Accounts() {
   const ov = useApi<{ accounts: Account[] }>('money_overview', {}, { enabled: can('finance.view') })
   const bal = new Map((ov.data?.accounts ?? []).map((a) => [a.id, a.balance ?? 0]))
   const [editing, setEditing] = useState<Account | 'new' | null>(null)
-  const list = [...accounts].sort((a, b) => Number(a.is_archived) - Number(b.is_archived) || a.sort - b.sort)
+  const sorted = [...accounts].sort((a, b) => a.sort - b.sort)
+  const inUse = sorted.filter((a) => !a.is_archived)
+  const hidden = sorted.filter((a) => a.is_archived)
+  const row = (a: Account) => {
+    const T = types[a.type] ?? types.other
+    return (
+      <button key={a.id} type="button" onClick={() => setEditing(a)} data-help="settings.accounts.account"
+        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sunk/60 active:bg-sunk">
+        <IconBadge><T.icon /></IconBadge>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium">{a.name}</span>
+          <span className="block truncate text-sm text-slate">{[T.label.toLowerCase() !== a.name.toLowerCase() && T.label, a.currency !== 'PKR' && a.currency].filter(Boolean).join(' · ')}</span>
+        </span>
+        {bal.has(a.id) && <span className="num shrink-0 font-medium">{money(bal.get(a.id))}</span>}
+      </button>
+    )
+  }
 
   return (
-    <Section title="Money accounts" sub="Every place the company keeps money. Each entry says which account it came from or went to."
-      action={<Button size="sm" icon={<Plus className="size-4" />} onClick={() => setEditing('new')}>Add account</Button>}>
+    <div className="flex flex-col gap-8">
       <Panel className="ledger overflow-hidden">
-        {list.map((a) => {
-          const T = types[a.type] ?? types.other
-          return (
-            <button key={a.id} type="button" onClick={() => setEditing(a)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunk/60">
-              <T.icon className="size-5 shrink-0 text-slate" />
-              <span className="min-w-0 flex-1">
-                <span className="block font-medium">{a.name}</span>
-                <span className="block truncate text-sm text-slate">{[T.label.toLowerCase() !== a.name.toLowerCase() && T.label, a.currency !== 'PKR' && a.currency].filter(Boolean).join(' · ')}</span>
-              </span>
-              {a.is_archived && <Chip>Hidden</Chip>}
-              {bal.has(a.id) && <span className="num font-medium">{money(bal.get(a.id))}</span>}
-            </button>
-          )
-        })}
+        {inUse.map(row)}
+        <ActionRow tone="add" icon={<Plus />} label="Add an account" hint="A bank, wallet, or cash you keep." help="settings.accounts.add" onClick={() => setEditing('new')} />
       </Panel>
+      {hidden.length > 0 && (
+        <Section title="Hidden accounts" sub="Their history stays, but they can’t be picked for new entries.">
+          <Panel className="ledger overflow-hidden opacity-80">{hidden.map(row)}</Panel>
+        </Section>
+      )}
       {editing && <AccountSheet account={editing === 'new' ? undefined : editing} balance={editing !== 'new' ? bal.get(editing.id) : undefined} onClose={() => setEditing(null)} />}
-    </Section>
+    </div>
   )
 }
 
@@ -58,11 +68,12 @@ function AccountSheet({ account, balance, onClose }: { account?: Account; balanc
   const save = useAction('save_account', { success: account ? 'Account saved' : 'Account added', onSuccess: onClose })
   const base = () => ({ ...(account ? { id: account.id, version: account.version } : {}), name: f.name.trim(), type: f.type, notes: f.notes.trim() || null })
   return (
-    <Sheet open onOpenChange={(v) => !v && onClose()} title={account ? account.name : 'Add account'}
+    <Sheet open onOpenChange={(v) => !v && onClose()} title={account ? account.name : 'Add an account'}
       footer={
         <div className="flex gap-2">
           {account && (
-            <Button variant="quiet" size="lg" loading={save.isPending} onClick={() => save.mutate({ ...base(), is_archived: !account.is_archived })}>
+            <Button variant="quiet" size="lg" loading={save.isPending} data-help={account.is_archived ? 'settings.accounts.show' : 'settings.accounts.hide'}
+              onClick={() => save.mutate({ ...base(), is_archived: !account.is_archived })}>
               {account.is_archived ? 'Show again' : 'Hide'}
             </Button>
           )}
@@ -80,7 +91,7 @@ function AccountSheet({ account, balance, onClose }: { account?: Account; balanc
         {!account && (
           <>
             <AmountInput label="Money in it now" value={opening} onChange={setOpening} size="md" hint="Recorded as the opening balance. Leave empty if it starts at zero." />
-            {(opening ?? 0) > 0 && <Input label="As of" type="date" value={openingDate} max={today()} onChange={(e) => setOpeningDate(e.target.value)} wrap="max-w-[14rem]" />}
+            {(opening ?? 0) > 0 && <Input label="As of" type="date" value={openingDate} max={today()} onChange={(e) => setOpeningDate(e.target.value)} />}
           </>
         )}
         {account && balance != null && (

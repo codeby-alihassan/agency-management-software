@@ -9,7 +9,7 @@ import { uploadFile } from '@/lib/files'
 import type { Idea } from '@/lib/types'
 import { Sheet } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
-import { Input, Textarea } from '@/components/ui/field'
+import { Input, Select, Textarea } from '@/components/ui/field'
 import { RecorderPanel, type Recording } from '@/components/shared/VoiceRecorder'
 import { isUrdu } from '@/components/shared/VoiceNote'
 import { cn } from '@/lib/cn'
@@ -21,6 +21,8 @@ export default function IdeaComposer({ open, onClose, voice, edit }: { open: boo
   const qc = useQueryClient()
   const { backend, company, categories } = useCompany()
   const [mode, setMode] = useState<'voice' | 'text'>(edit ? 'text' : voice ? 'voice' : 'text')
+  // start recording straight away when opened from a mic button, or after "Speak it instead"
+  const [autoStart, setAutoStart] = useState(!!voice)
   const [rec, setRec] = useState<Recording | null>(null)
   const [f, setF] = useState({
     title: edit?.title ?? '',
@@ -31,7 +33,8 @@ export default function IdeaComposer({ open, onClose, voice, edit }: { open: boo
   })
   const [busy, setBusy] = useState(false)
   const update = useAction<Idea>('save_idea', { success: 'Saved', onSuccess: onClose })
-  const cats = categories.filter((c) => c.kind === 'idea' && !c.is_archived)
+  // a hidden category stays in the list while this idea still uses it
+  const cats = categories.filter((c) => c.kind === 'idea' && (!c.is_archived || c.id === f.category_id))
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }))
 
   function takeRecording(r: Recording) {
@@ -93,21 +96,22 @@ export default function IdeaComposer({ open, onClose, voice, edit }: { open: boo
           {edit ? 'Save' : 'Save idea'}
         </Button>
       )}>
-      {!edit && !rec && (
-        <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-sunk p-1">
-          {([['voice', 'Speak it', Mic], ['text', 'Write it', PenLine]] as const).map(([m, label, Icon]) => (
-            <button key={m} type="button" onClick={() => setMode(m)} aria-pressed={mode === m}
-              className={cn('flex h-10 items-center justify-center gap-2 rounded-lg text-sm font-medium', mode === m ? 'bg-sheet text-ink shadow-sm' : 'text-slate')}>
-              <Icon className="size-4" /> {label}
-            </button>
-          ))}
-        </div>
-      )}
-
       {recording ? (
-        <RecorderPanel autoStart={voice} onDone={takeRecording} onCancel={() => setMode('text')} />
+        <>
+          <RecorderPanel autoStart={autoStart} onDone={takeRecording} />
+          <div className="mt-3 flex justify-center">
+            <Button variant="quiet" size="sm" icon={<PenLine className="size-4" />} onClick={() => setMode('text')} data-help="ideas.composer.write">
+              Write it instead
+            </Button>
+          </div>
+        </>
       ) : (
         <div className="flex flex-col gap-4">
+          {!edit && !rec && (
+            <Button block icon={<Mic className="size-4" />} onClick={() => { setAutoStart(true); setMode('voice') }} data-help="ideas.composer.speak">
+              Speak it instead
+            </Button>
+          )}
           {rec && (
             <div className="flex items-center justify-between rounded-xl bg-rupee-soft px-3 py-2.5 text-sm text-rupee">
               <span>Voice note ready{rec.transcript ? ', with the written version' : ''}</span>
@@ -121,27 +125,13 @@ export default function IdeaComposer({ open, onClose, voice, edit }: { open: boo
               placeholder="What is it, who is it for, why now" className={cn(isUrdu(f.summary) && 'urdu text-lg leading-loose')} />
           )}
           {edit && <Textarea label="More detail" dir="auto" rows={6} value={f.body} onChange={(e) => set('body', e.target.value)} placeholder="Research, numbers, how it could work" />}
-          <div>
-            <p className="mb-1.5 text-sm font-medium text-slate">Kind</p>
-            <div className="flex flex-wrap gap-1.5">
-              {Object.entries(ideaTypes).map(([v, l]) => (
-                <button key={v} type="button" onClick={() => set('type', v as Idea['type'])} aria-pressed={f.type === v}
-                  className={cn('h-8 rounded-full px-3 text-sm', f.type === v ? 'bg-ink text-on-ink' : 'bg-sunk text-slate hover:text-ink')}>{l}</button>
-              ))}
-            </div>
-          </div>
+          <Select label="Kind" value={f.type} onChange={(e) => set('type', e.target.value as Idea['type'])}>
+            {Object.entries(ideaTypes).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </Select>
           {cats.length > 0 && (
-            <div>
-              <p className="mb-1.5 text-sm font-medium text-slate">Area</p>
-              <div className="flex flex-wrap gap-1.5">
-                {cats.map((c) => (
-                  <button key={c.id} type="button" onClick={() => set('category_id', f.category_id === c.id ? '' : c.id)} aria-pressed={f.category_id === c.id}
-                    className={cn('flex h-8 items-center gap-1.5 rounded-full px-3 text-sm', f.category_id === c.id ? 'bg-ink text-on-ink' : 'bg-sunk text-slate hover:text-ink')}>
-                    <span className="size-2 rounded-full" style={{ background: c.color ?? 'var(--faint)' }} />{c.name}
-                  </button>
-                ))}
-              </div>
-            </div>
+            <Select label="Category" value={f.category_id} onChange={(e) => set('category_id', e.target.value)} placeholder="No category">
+              {cats.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+            </Select>
           )}
         </div>
       )}

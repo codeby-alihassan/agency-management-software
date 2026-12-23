@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router'
-import { ChevronDown, Info } from 'lucide-react'
+import { ChevronDown, ChevronRight, Info } from 'lucide-react'
 import { toast } from 'sonner'
 import { useQueryClient } from '@tanstack/react-query'
 import { call, useApi } from '@/lib/api'
@@ -10,11 +10,11 @@ import { day } from '@/lib/dates'
 import type { Distribution, Project, Txn } from '@/lib/types'
 import { Page, PageHeader } from '@/components/ui/page'
 import { Button } from '@/components/ui/button'
-import { Avatar, Empty, Panel, Segmented, Skeleton } from '@/components/ui/bits'
+import { Avatar, ChoiceList, Empty, Panel, Skeleton } from '@/components/ui/bits'
 import { Input, Select, Textarea } from '@/components/ui/field'
 import { AmountInput } from '@/components/ui/amount-input'
 import { cn } from '@/lib/cn'
-import { txnTitle } from './shared'
+import { sharePct, txnTitle } from './shared'
 
 type Scope = 'all' | 'period' | 'project'
 interface Preview {
@@ -43,6 +43,7 @@ export default function DistributionWizard() {
   const [excluded, setExcluded] = useState<Set<string>>(new Set())
   const [showItems, setShowItems] = useState(false)
   const [reserve, setReserve] = useState<number | null>(null)
+  const [customReserve, setCustomReserve] = useState(false)
   const [rows, setRows] = useState<ShareRow[]>([])
   const [title, setTitle] = useState('')
   const [notes, setNotes] = useState('')
@@ -56,6 +57,11 @@ export default function DistributionWizard() {
   const net = income - expenses + adjustments
   const res = reserve ?? 0
   const distributable = net - res
+  // quick reserve choices: none, 10, 20, 30% and the company's usual percentage
+  const usualPct = Number(data?.default_reserve_pct ?? 0)
+  const presets = [...new Set([0, 10, 20, 30, usualPct])].filter((p) => p >= 0 && p <= 100).sort((x, y) => x - y)
+  const hit = presets.find((p) => res === Math.round((net * p) / 100))
+  const reserveChoice = customReserve || hit === undefined ? 'custom' : String(hit)
 
   // reset when the scope's data changes
   useEffect(() => {
@@ -83,6 +89,7 @@ export default function DistributionWizard() {
 
   const assigned = rows.reduce((s, r) => s + r.share, 0)
   const left = distributable - assigned
+  const canFix = left > 0 || rows.some((r) => r.share + left >= 0)
   const pctTotal = rows.reduce((s, r) => s + Number(r.pct), 0)
   const ownerMembers = members.filter((m) => m.owner_id && m.status === 'active').length
   const needsApproval = !!data?.requires_approval && ownerMembers > 1
@@ -136,16 +143,16 @@ export default function DistributionWizard() {
 
       <div className="flex flex-col gap-6">
         <section className="flex flex-col gap-3">
-          <h2 className="font-semibold">Which money?</h2>
-          <Segmented<Scope> value={scope} onChange={setScope} options={[
-            { value: 'all', label: 'Everything not split yet' },
-            { value: 'period', label: 'Dates' },
-            { value: 'project', label: 'One project' },
+          <h2 className="self-start font-semibold" data-help="money.split.scope">Which money?</h2>
+          <ChoiceList<Scope> label="Which money" value={scope} onChange={setScope} options={[
+            { value: 'all', label: 'Everything not split yet', hint: 'Every sale and expense since the last split', help: 'money.split.scope.all' },
+            { value: 'period', label: 'Between two dates', hint: 'Only entries from the dates you pick', help: 'money.split.scope.period' },
+            { value: 'project', label: 'One project', hint: 'Only the sales and expenses of one project', help: 'money.split.scope.project' },
           ]} />
           {scope === 'period' && (
-            <div className="grid grid-cols-2 gap-3">
-              <Input label="From" type="date" value={from} onChange={(e) => setFrom(e.target.value)} />
-              <Input label="To" type="date" value={to} onChange={(e) => setTo(e.target.value)} />
+            <div className="flex flex-col gap-3">
+              <Input label="From" type="date" value={from} max={to || undefined} onChange={(e) => setFrom(e.target.value)} />
+              <Input label="To" type="date" value={to} min={from || undefined} onChange={(e) => setTo(e.target.value)} />
             </div>
           )}
           {scope === 'project' && (
@@ -164,12 +171,12 @@ export default function DistributionWizard() {
                 <Line label={`Sales (${included.filter((i) => i.kind === 'income').length})`} value={income} />
                 <Line label={`Expenses (${included.filter((i) => i.kind === 'expense').length})`} value={-expenses} />
                 {adjustments !== 0 && <Line label="Reserve moves" value={adjustments} />}
-                <div className="mt-2 flex items-baseline justify-between border-t border-rule pt-3">
+                <div className="mt-2 flex items-baseline justify-between border-t border-rule pt-3" data-help="money.split.profit">
                   <span className="font-semibold">Profit to split</span>
                   <span className={cn('num text-2xl font-semibold', net < 0 && 'text-khata')}>{money(net)}</span>
                 </div>
               </div>
-              <button type="button" onClick={() => setShowItems(!showItems)} className="mt-3 flex items-center gap-1 text-sm font-medium text-indigo">
+              <button type="button" data-help="money.split.entries" onClick={() => setShowItems(!showItems)} className="mt-3 flex items-center gap-1 text-sm font-medium text-indigo">
                 <ChevronDown className={cn('size-4 transition-transform', showItems && 'rotate-180')} />
                 {showItems ? 'Hide entries' : `Check the ${data.items.length} entries`}{excluded.size > 0 && ` (${excluded.size} left out)`}
               </button>
@@ -199,22 +206,38 @@ export default function DistributionWizard() {
             {net > 0 && (
               <>
                 <section className="flex flex-col gap-3">
-                  <div className="flex items-baseline justify-between">
-                    <h2 className="font-semibold">Keep in reserve</h2>
-                    <div className="flex gap-1">
-                      {[0, 10, 20, 30].map((p) => (
-                        <button key={p} type="button" onClick={() => { setReserveTouched(true); setReserve(Math.round((net * p) / 100)) }}
-                          className={cn('h-7 rounded-full px-2.5 text-sm', res === Math.round((net * p) / 100) ? 'bg-ink text-on-ink' : 'bg-sunk text-slate hover:text-ink')}>{p}%</button>
-                      ))}
-                    </div>
+                  <div>
+                    <h2 className="inline-block font-semibold" data-help="money.reserve">Keep in reserve</h2>
+                    <p className="text-sm text-slate">Money that stays in the business and isn't shared out now.</p>
                   </div>
-                  <AmountInput size="md" value={reserve} onChange={(v) => { setReserveTouched(true); setReserve(v) }} hint={net ? `${pct((res / net) * 100, 1)} of the profit stays in the business` : undefined} />
+                  <ChoiceList
+                    label="Keep in reserve"
+                    value={reserveChoice}
+                    onChange={(v) => {
+                      setReserveTouched(true)
+                      if (v === 'custom') return setCustomReserve(true)
+                      setCustomReserve(false)
+                      setReserve(Math.round((net * Number(v)) / 100))
+                    }}
+                    options={[
+                      ...presets.map((p) => ({
+                        value: String(p),
+                        label: p === 0 ? 'Nothing' : `${sharePct(p)} of the profit`,
+                        hint: p === 0 ? 'All of it is shared between the owners' : `${money(Math.round((net * p) / 100))}${p === usualPct ? ' · the usual amount' : ''}`,
+                      })),
+                      { value: 'custom', label: 'Another amount', hint: 'Type exactly how much to keep' },
+                    ]}
+                  />
+                  {reserveChoice === 'custom' && (
+                    <AmountInput size="md" label="Amount to keep" value={reserve} onChange={(v) => { setReserveTouched(true); setReserve(v) }}
+                      hint={`${pct((res / net) * 100, 1)} of the profit stays in the business`} />
+                  )}
                 </section>
 
                 <section className="flex flex-col gap-3">
-                  <div className="flex items-baseline justify-between">
-                    <h2 className="font-semibold">Share between owners</h2>
-                    {rows.some((r) => r.touched) && <button type="button" onClick={resetSplit} className="text-sm text-indigo">Reset to percentages</button>}
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h2 className="font-semibold" data-help="money.split.shares">Share between owners</h2>
+                    {rows.some((r) => r.touched) && <button type="button" data-help="money.split.reset" onClick={resetSplit} className="text-sm font-medium text-indigo">Reset to percentages</button>}
                   </div>
                   {data.project_override && <p className="flex items-center gap-1.5 text-sm text-slate"><Info className="size-4" /> This project has its own owner percentages.</p>}
                   <Panel className="ledger overflow-hidden">
@@ -230,16 +253,11 @@ export default function DistributionWizard() {
                                 className="num h-9 w-20 rounded-lg border border-rule-strong bg-sheet px-2 text-right text-base text-ink" aria-label={`${o.name} percentage`} />%
                             </label>
                           </div>
-                          <AmountInput size="md" value={r.share} onChange={(v) => setShare(i, v ?? 0)} />
+                          <AmountInput size="md" label="Share" value={r.share} onChange={(v) => setShare(i, v ?? 0)} />
                           {o.advance > 0 && (
-                            <div className="flex flex-wrap items-center gap-2 text-sm">
-                              <span className="text-slate">{o.name} took {money(o.advance)} in advance. Take back</span>
-                              <input inputMode="decimal" value={r.deduct / 100} onChange={(e) => {
-                                const v = Math.round(Number(e.target.value.replace(/,/g, '')) * 100) || 0
-                                setRows((rs) => rs.map((x, j) => (j === i ? { ...x, deduct: Math.max(0, Math.min(v, o.advance, x.share)) } : x)))
-                              }} className="num h-8 w-28 rounded-md border border-rule-strong bg-sheet px-2 text-right" aria-label="Advance to deduct" />
-                              <span className="text-slate">from this share</span>
-                            </div>
+                            <AmountInput size="md" label="Take back from the advance" value={r.deduct}
+                              onChange={(v) => setRows((rs) => rs.map((x, j) => (j === i ? { ...x, deduct: Math.max(0, Math.min(v ?? 0, o.advance, x.share)) } : x)))}
+                              hint={`${o.name} took ${money(o.advance)} in advance. What you take back here comes out of this share.`} />
                           )}
                         </div>
                       )
@@ -257,20 +275,27 @@ export default function DistributionWizard() {
                     })}
                     <Line label="Reserve" value={res} plain />
                     {left !== 0 && (
-                      <div className="mt-1 rounded-lg bg-saffron-soft px-3 py-2 text-sm text-saffron">
-                        <div className="flex justify-between">
+                      <div className="mt-1 rounded-xl bg-saffron-soft p-3 text-sm text-saffron">
+                        <div className="flex justify-between gap-3 px-1" data-help="money.split.left">
                           <span>{left > 0 ? 'Not given to anyone' : 'Over the profit by'}</span>
                           <span className="num font-medium">{money(Math.abs(left))}</span>
                         </div>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
+                        {canFix && <div className="ledger mt-2.5 overflow-hidden rounded-lg bg-sheet">
                           {rows.map((r, i) => r.share + left >= 0 && (
                             <button key={r.owner_id} type="button" onClick={() => setShare(i, r.share + left)}
-                              className="rounded-full bg-sheet px-2.5 py-1 text-xs font-medium text-ink hover:bg-sunk">
-                              {left > 0 ? 'Give it to' : 'Take it from'} {data.owners.find((x) => x.owner_id === r.owner_id)?.name}
+                              className="flex w-full items-center gap-2 px-3 py-2.5 text-left font-medium text-ink transition-colors hover:bg-sunk">
+                              <span className="min-w-0 flex-1 truncate">{left > 0 ? 'Give it to' : 'Take it from'} {data.owners.find((x) => x.owner_id === r.owner_id)?.name}</span>
+                              <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
                             </button>
                           ))}
-                          {left > 0 && <button type="button" onClick={() => { setReserveTouched(true); setReserve(res + left) }} className="rounded-full bg-sheet px-2.5 py-1 text-xs font-medium text-ink hover:bg-sunk">Put it in reserve</button>}
-                        </div>
+                          {left > 0 && (
+                            <button type="button" onClick={() => { setReserveTouched(true); setCustomReserve(true); setReserve(res + left) }}
+                              className="flex w-full items-center gap-2 px-3 py-2.5 text-left font-medium text-ink transition-colors hover:bg-sunk">
+                              <span className="min-w-0 flex-1">Put it in reserve</span>
+                              <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
+                            </button>
+                          )}
+                        </div>}
                       </div>
                     )}
                   </div>
@@ -286,7 +311,7 @@ export default function DistributionWizard() {
                 </div>
 
                 {error && <p className="rounded-lg bg-khata-soft px-3 py-2 text-sm text-khata">{error}</p>}
-                <Button variant="primary" size="lg" block loading={busy} onClick={submit}>
+                <Button variant="primary" size="lg" block loading={busy} data-help="money.split.confirm" onClick={submit}>
                   {needsApproval ? 'Send for approval' : `Confirm split of ${money(net)}`}
                 </Button>
               </>

@@ -28,12 +28,15 @@ export default function LoanSheet({ open, onClose, edit, direction }: { open: bo
           {owners.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}
         </Select>
         <Input label="Phone" type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} />
-        <div className="grid grid-cols-2 gap-3">
-          <Input label="Started" type="date" value={f.start_date} onChange={(e) => setF({ ...f, start_date: e.target.value })} />
-          <Input label="Due back" type="date" value={f.due_date} onChange={(e) => setF({ ...f, due_date: e.target.value })} />
-        </div>
+        <Input label="Started" type="date" value={f.start_date} onChange={(e) => setF({ ...f, start_date: e.target.value })} />
+        <Input label="Due back" type="date" value={f.due_date} min={f.start_date || undefined} onChange={(e) => setF({ ...f, due_date: e.target.value })}
+          hint="Leave it empty if there is no fixed date" />
         <Textarea label="Notes" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Terms, profit share, anything agreed" />
-        {edit && <Switch label="Settled" hint="Hide it from open loans. Balances still come from the entries." checked={f.status === 'closed'} onChange={(v) => setF({ ...f, status: v ? 'closed' : 'open' })} />}
+        {edit && (
+          <div data-help="money.loan.settled">
+            <Switch label="Settled" hint="Hide it from open loans. Balances still come from the entries." checked={f.status === 'closed'} onChange={(v) => setF({ ...f, status: v ? 'closed' : 'open' })} />
+          </div>
+        )}
       </div>
     </Sheet>
   )

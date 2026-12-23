@@ -25,14 +25,10 @@ export default function ClientSheet({ open, onClose, edit }: { open: boolean; on
       <div className="flex flex-col gap-4">
         <Input label="Name" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="Person you deal with" autoFocus={!edit} />
         <Input label="Business" value={f.company_name} onChange={(e) => set('company_name', e.target.value)} placeholder="e.g. Al-Madina Pharmacy" />
-        <div className="grid grid-cols-2 gap-3">
-          <Input label="Phone / WhatsApp" type="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} />
-          <Input label="Email" type="email" value={f.email} onChange={(e) => set('email', e.target.value)} />
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Input label="City" value={f.city} onChange={(e) => set('city', e.target.value)} />
-          <Input label="Country" value={f.country} onChange={(e) => set('country', e.target.value)} />
-        </div>
+        <Input label="Phone / WhatsApp" type="tel" inputMode="tel" value={f.phone} onChange={(e) => set('phone', e.target.value)} placeholder="e.g. 0300 1234567" />
+        <Input label="Email" type="email" inputMode="email" value={f.email} onChange={(e) => set('email', e.target.value)} />
+        <Input label="City" value={f.city} onChange={(e) => set('city', e.target.value)} />
+        <Input label="Country" value={f.country} onChange={(e) => set('country', e.target.value)} />
         <Select label="How they found us" value={f.source} onChange={(e) => set('source', e.target.value)} placeholder="Choose">
           {clientSources.map((s) => <option key={s}>{s}</option>)}
         </Select>

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Mic, Pause, Play, RotateCcw, Square } from 'lucide-react'
+import { ChevronDown, Mic, Pause, Play, RotateCcw, Square } from 'lucide-react'
 import { duration } from '@/lib/dates'
 import { useLocalState } from '@/lib/hooks'
 import { cn } from '@/lib/cn'
@@ -235,13 +235,16 @@ export function RecorderPanel({ onDone, autoStart, onCancel }: { onDone: (r: Rec
   return (
     <div className="flex flex-col items-center gap-5 py-2">
       {!live && !r.result && (
-        <div className="flex flex-wrap items-center justify-center gap-1.5">
-          <span className="text-sm text-slate">I'll speak in</span>
-          {languages.map((l) => (
-            <button key={l.value} type="button" onClick={() => setLang(l.value)}
-              className={cn('h-8 rounded-full px-3 text-sm', lang === l.value ? 'bg-ink text-on-ink' : 'bg-sunk text-slate hover:text-ink', l.value === 'ur-PK' && 'urdu')}>{l.label}</button>
-          ))}
-        </div>
+        <label className="flex items-center gap-2 text-sm text-slate">
+          I'll speak in
+          <span className="relative">
+            <select value={lang} onChange={(e) => setLang(e.target.value)}
+              className="h-9 appearance-none rounded-lg border border-rule-strong bg-sheet pr-8 pl-3 text-sm font-medium text-ink focus:border-indigo focus:outline-none">
+              {languages.map((l) => <option key={l.value} value={l.value}>{l.label}</option>)}
+            </select>
+            <ChevronDown className="pointer-events-none absolute top-1/2 right-2.5 size-4 -translate-y-1/2 text-faint" aria-hidden />
+          </span>
+        </label>
       )}
 
       {!r.result && (

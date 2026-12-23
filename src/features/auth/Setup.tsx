@@ -123,7 +123,7 @@ export default function Setup({ backend }: { backend: Backend }) {
             {step === 0 && (
               <>
                 <Input label="Company name" autoFocus value={company.name} onChange={(e) => setCompany({ ...company, name: e.target.value })} placeholder="e.g. Bright Pixel Studio" />
-                <div className="grid grid-cols-2 gap-3">
+                <div className="flex flex-col gap-3">
                   <Select label="Main currency" value={company.base_currency} onChange={(e) => setCompany({ ...company, base_currency: e.target.value })}>
                     {currencies.map((c) => <option key={c}>{c}</option>)}
                   </Select>
@@ -169,7 +169,7 @@ export default function Setup({ backend }: { backend: Backend }) {
                       {!o.is_me && (
                         <Input aria-label="Partner email" type="email" inputMode="email" placeholder="Email to invite (optional)" value={o.email} onChange={(e) => updOwner(i, { email: e.target.value })} />
                       )}
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="flex flex-col gap-3">
                         <Field label="Owns">
                           <PctInput value={o.ownership_pct} onChange={(v) => updOwner(i, { ownership_pct: v })} />
                         </Field>
@@ -180,11 +180,11 @@ export default function Setup({ backend }: { backend: Backend }) {
                     </div>
                   ))}
                 </div>
-                <div className="flex items-center justify-between">
-                  <Button variant="ghost" icon={<Plus className="size-4" />} onClick={() => setOwners([...owners, { name: '', email: '', ownership_pct: '0', profit_pct: '0', is_me: false }])}>Add owner</Button>
+                <div className="flex flex-col items-start gap-1">
                   <span className={`num text-sm ${Math.abs(sumOwn - 100) < 0.001 && Math.abs(sumProfit - 100) < 0.001 ? 'text-rupee' : 'text-khata'}`}>
                     {sumOwn}% owned, {sumProfit}% profit
                   </span>
+                  <Button variant="ghost" icon={<Plus className="size-4" />} onClick={() => setOwners([...owners, { name: '', email: '', ownership_pct: '0', profit_pct: '0', is_me: false }])}>Add owner</Button>
                 </div>
               </>
             )}

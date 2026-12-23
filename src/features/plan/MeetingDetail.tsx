@@ -64,7 +64,7 @@ export default function MeetingDetail() {
         sub={<span className="flex flex-wrap items-center gap-x-3">{meetingWhen(m.starts_at)}{m.location && <span className="flex items-center gap-1"><MapPin className="size-3.5" />{m.location}</span>}</span>}
         actions={edit && (
           <>
-            <IconButton label="Edit meeting" onClick={() => quick.open({ type: 'meeting', edit: m })}><Pencil className="size-4" /></IconButton>
+            <IconButton label="Edit meeting" data-help="work.meeting.edit" onClick={() => quick.open({ type: 'meeting', edit: m })}><Pencil className="size-4" /></IconButton>
             <Menu items={[{ label: 'Delete meeting', danger: true, onSelect: async () => { if (await confirm({ title: 'Delete this meeting?', body: 'Its notes and recordings go to the trash. Decisions and tasks stay.', confirm: 'Delete', danger: true })) del.mutate({ type: 'meetings', id: m.id }) } }]} />
           </>
         )}>
@@ -74,34 +74,31 @@ export default function MeetingDetail() {
         </div>
       </PageHeader>
 
-      <div className="grid gap-6 lg:grid-cols-[1.5fr_1fr]">
-        <div className="flex flex-col gap-6">
-          {m.agenda && (
-            <Section title="Agenda">
-              <Panel className="ledger overflow-hidden">
-                {m.agenda.split('\n').filter((l) => l.trim()).map((l, i) => (
-                  <p key={i} className="flex gap-3 px-4 py-2.5"><span className="num w-5 text-right text-faint">{i + 1}</span><span>{l.replace(/^[-*\d.)\s]+/, '')}</span></p>
-                ))}
-              </Panel>
-            </Section>
-          )}
-          <Notes m={m} canEdit={edit} />
-          <Section title="Recording" action={edit && <Button size="sm" variant="quiet" icon={<Mic className="size-4" />} onClick={() => setRecording(true)}>Record</Button>}>
-            {voices.length === 0 ? <p className="text-slate">Record the meeting, or a quick summary after it, so whoever missed it can listen or read.</p>
-              : <div className="flex flex-col gap-3">{voices.map((f) => <VoiceNote key={f.id} file={f} showAuthor />)}</div>}
-          </Section>
-          <Section title="Discussion"><Comments entityType="meetings" entityId={m.id} /></Section>
-        </div>
-        <div className="flex flex-col gap-6">
-          <Decisions m={m} canEdit={edit} />
-          <Section title="Action items">
+      <div className="flex flex-col gap-8">
+        {m.agenda && (
+          <Section title="Agenda">
             <Panel className="ledger overflow-hidden">
-              {edit && <QuickTask preset={{ meeting_id: m.id, project_id: m.project_id }} placeholder="Who does what by when" />}
-              {(m.tasks ?? []).map((t) => <TaskRow key={t.id} t={t} />)}
+              {m.agenda.split('\n').filter((l) => l.trim()).map((l, i) => (
+                <p key={i} className="flex gap-3 px-4 py-2.5"><span className="num w-5 shrink-0 text-right text-faint">{i + 1}</span><span className="min-w-0 break-words">{l.replace(/^[-*\d.)\s]+/, '')}</span></p>
+              ))}
             </Panel>
           </Section>
-          <Attachments entityType="meetings" entityId={m.id} canEdit={edit} title="Files" />
-        </div>
+        )}
+        <Notes m={m} canEdit={edit} />
+        <Decisions m={m} canEdit={edit} />
+        <Section title="Action items" sub={edit ? 'Who does what, by when. Each one becomes a task.' : undefined}>
+          <Panel className="ledger overflow-hidden">
+            {edit && <QuickTask preset={{ meeting_id: m.id, project_id: m.project_id }} placeholder="Who does what by when" />}
+            {(m.tasks ?? []).map((t) => <TaskRow key={t.id} t={t} />)}
+            {!edit && !(m.tasks ?? []).length && <p className="px-4 py-3 text-slate">No action items.</p>}
+          </Panel>
+        </Section>
+        <Section title="Recording" action={edit && <Button size="sm" variant="quiet" icon={<Mic className="size-4" />} data-help="work.meeting.record" onClick={() => setRecording(true)}>Record</Button>}>
+          {voices.length === 0 ? <p className="px-1 text-slate">Record the meeting, or a quick summary after it, so whoever missed it can listen or read.</p>
+            : <div className="flex flex-col gap-3">{voices.map((f) => <VoiceNote key={f.id} file={f} showAuthor />)}</div>}
+        </Section>
+        <Attachments entityType="meetings" entityId={m.id} canEdit={edit} title="Files" />
+        <Section title="Discussion"><Comments entityType="meetings" entityId={m.id} /></Section>
       </div>
 
       <Sheet open={recording} onOpenChange={setRecording} title="Record meeting">

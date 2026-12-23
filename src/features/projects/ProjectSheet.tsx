@@ -1,22 +1,42 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
-import { Plus, X } from 'lucide-react'
+import { ChevronDown, Plus, X } from 'lucide-react'
 import { useApi, useAction } from '@/lib/api'
 import { useCompany } from '@/lib/session'
+import { money } from '@/lib/money'
 import type { Client, Product, Project, ProjectDeal, ProjectStatus } from '@/lib/types'
 import { Sheet } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/field'
 import { AmountInput } from '@/components/ui/amount-input'
-import { Avatar } from '@/components/ui/bits'
-import { cn } from '@/lib/cn'
-import { projectCategories, projectDeals, projectStatus, statusOrder } from './shared'
+import { ChoiceList } from '@/components/ui/bits'
+import { PeopleChecklist, projectCategories, projectDeals, projectStatus, statusOrder } from './shared'
 
-const swatches = ['#3B5BDB', '#0CA678', '#F08C00', '#E03131', '#7048E8', '#1098AD', '#D6336C', '#495057']
+const swatches = [
+  { value: '#3B5BDB', name: 'Blue' },
+  { value: '#0CA678', name: 'Green' },
+  { value: '#F08C00', name: 'Orange' },
+  { value: '#E03131', name: 'Red' },
+  { value: '#7048E8', name: 'Purple' },
+  { value: '#1098AD', name: 'Teal' },
+  { value: '#D6336C', name: 'Pink' },
+  { value: '#495057', name: 'Grey' },
+]
+
+type Plan = 'none' | 'full' | 'half' | 'thirds'
+const plans: Record<Exclude<Plan, 'none'>, { label: string; steps: { title: string; pct: number }[] }> = {
+  full: { label: 'Full payment', steps: [{ title: 'Full payment', pct: 100 }] },
+  half: { label: '50 / 50', steps: [{ title: 'Advance', pct: 50 }, { title: 'On delivery', pct: 50 }] },
+  thirds: { label: '40 / 30 / 30', steps: [{ title: 'Advance', pct: 40 }, { title: 'Design approved', pct: 30 }, { title: 'On delivery', pct: 30 }] },
+}
+
+function Label({ children, extra }: { children: string; extra?: string }) {
+  return <p className="mb-1.5 text-sm font-medium text-slate">{children}{extra && <span className="font-normal text-faint"> {extra}</span>}</p>
+}
 
 export default function ProjectSheet({ open, onClose, edit, preset }: { open: boolean; onClose: () => void; edit?: Project; preset?: Partial<Project> }) {
   const nav = useNavigate()
-  const { can, members } = useCompany()
+  const { can, members, me } = useCompany()
   const clients = useApi<Client[]>('list_clients', {})
   const products = useApi<Product[]>('list_products', {})
   const src = { ...preset, ...edit }
@@ -36,9 +56,9 @@ export default function ProjectSheet({ open, onClose, edit, preset }: { open: bo
     member_ids: src.member_ids ?? [] as string[],
     description: src.description ?? '',
     links: src.links ?? [] as { label?: string; url: string }[],
-    color: src.color ?? swatches[0],
+    color: src.color ?? swatches[0].value,
   })
-  const [milestones, setMilestones] = useState<{ title: string; pct: number }[]>([])
+  const [plan, setPlan] = useState<Plan>('none')
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF((x) => ({ ...x, [k]: v }))
   const saveClient = useAction<Client>('save_client', { silent: true })
   const save = useAction<Project>('save_project', {
@@ -47,6 +67,7 @@ export default function ProjectSheet({ open, onClose, edit, preset }: { open: bo
   })
   const pipeline = projectStatus[f.status].group === 'pipeline'
   const fin = can('finance.view')
+  const cv = f.contract_value ?? 0
 
   async function submit() {
     let client_id = f.client_id || null
@@ -56,8 +77,9 @@ export default function ProjectSheet({ open, onClose, edit, preset }: { open: bo
       // keep it, so trying again after an error doesn't add the client twice
       setF((x) => ({ ...x, client_id: c.id, new_client: '' }))
     } else if (f.client_id === '__new') client_id = null
-    const ms = !edit && f.contract_value && milestones.length
-      ? milestones.map((m, i) => ({ title: m.title, amount: Math.round((f.contract_value! * m.pct) / 100), sort: i }))
+    const steps = plan === 'none' ? [] : plans[plan].steps
+    const ms = !edit && f.contract_value && steps.length
+      ? steps.map((m, i) => ({ title: m.title, amount: Math.round((f.contract_value! * m.pct) / 100), sort: i }))
       : undefined
     save.mutate({
       ...(edit ? { id: edit.id, version: edit.version } : {}),
@@ -70,109 +92,117 @@ export default function ProjectSheet({ open, onClose, edit, preset }: { open: bo
       milestones: ms,
     })
   }
-  const toggleMember = (id: string) => set('member_ids', f.member_ids.includes(id) ? f.member_ids.filter((x) => x !== id) : [...f.member_ids, id])
+
+  // people who left stay listed while they are still on the team, so they can be taken off
+  const people = members.filter((m) => m.status !== 'disabled' || f.member_ids.includes(m.id))
+  const leads = members.filter((m) => f.member_ids.includes(m.id) || m.id === f.lead_member_id)
+  const swatch = swatches.find((s) => s.value.toLowerCase() === f.color.toLowerCase())
+  const setLink = (i: number, patch: Partial<{ label: string; url: string }>) => set('links', f.links.map((x, j) => (j === i ? { ...x, ...patch } : x)))
 
   return (
-    <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={edit ? 'Edit project' : 'New project'} wide
+    <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={edit ? 'Edit project' : 'New project'}
       footer={<Button variant="primary" size="lg" block loading={save.isPending || saveClient.isPending} disabled={!f.name.trim()} onClick={submit}>{edit ? 'Save' : 'Add project'}</Button>}>
       <div className="flex flex-col gap-4">
         <Input label="Project name" value={f.name} onChange={(e) => set('name', e.target.value)} placeholder="e.g. Al-Madina Pharmacy POS" autoFocus={!edit} />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Select label="Client" value={f.client_id} onChange={(e) => set('client_id', e.target.value)} placeholder="No client yet">
-            {(clients.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.company_name ? ` (${c.company_name})` : ''}</option>)}
-            <option value="__new">New client…</option>
+
+        <Select label="Client" value={f.client_id} onChange={(e) => set('client_id', e.target.value)} placeholder="No client yet">
+          {(clients.data ?? []).map((c) => <option key={c.id} value={c.id}>{c.name}{c.company_name ? ` (${c.company_name})` : ''}</option>)}
+          <option value="__new">New client…</option>
+        </Select>
+        {f.client_id === '__new' && <Input label="New client's name" value={f.new_client} onChange={(e) => set('new_client', e.target.value)} autoFocus />}
+
+        <Select label="What are we building?" value={f.category} onChange={(e) => set('category', e.target.value)} placeholder="Choose">
+          {projectCategories.map((t) => <option key={t}>{t}</option>)}
+          {f.category && !projectCategories.includes(f.category) && <option>{f.category}</option>}
+        </Select>
+
+        <Select label="Stage" value={f.status} onChange={(e) => set('status', e.target.value as ProjectStatus)} hint={projectStatus[f.status].hint}>
+          {statusOrder.map((s) => <option key={s} value={s}>{projectStatus[s].label}</option>)}
+        </Select>
+
+        <Select label="Deal" value={f.type} onChange={(e) => set('type', e.target.value as ProjectDeal)}>
+          {Object.entries(projectDeals).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </Select>
+
+        {(products.data ?? []).length > 0 && (f.type === 'product' || f.type === 'saas' || f.product_id) && (
+          <Select label="Which product" value={f.product_id} onChange={(e) => set('product_id', e.target.value)} placeholder="Choose">
+            {products.data!.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </Select>
-          {f.client_id === '__new' && <Input label="New client's name" value={f.new_client} onChange={(e) => set('new_client', e.target.value)} autoFocus />}
-          <Select label="What are we building?" value={f.category} onChange={(e) => set('category', e.target.value)} placeholder="Choose">
-            {projectCategories.map((t) => <option key={t}>{t}</option>)}
-            {f.category && !projectCategories.includes(f.category) && <option>{f.category}</option>}
-          </Select>
-          <Select label="Stage" value={f.status} onChange={(e) => set('status', e.target.value as ProjectStatus)}>
-            {statusOrder.map((s) => <option key={s} value={s}>{projectStatus[s].label}</option>)}
-          </Select>
-          <Select label="Deal" value={f.type} onChange={(e) => set('type', e.target.value as ProjectDeal)}>
-            {Object.entries(projectDeals).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-          {(products.data ?? []).length > 0 && (f.type === 'product' || f.type === 'saas' || f.product_id) && (
-            <Select label="Which product" value={f.product_id} onChange={(e) => set('product_id', e.target.value)} placeholder="Choose">
-              {products.data!.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-            </Select>
-          )}
-        </div>
-        {fin && (
-          <div className="grid gap-4 sm:grid-cols-2">
-            <AmountInput size="md" label="Contract value" value={f.contract_value} onChange={(v) => set('contract_value', v)} hint="What the client will pay in total" />
-            {pipeline && <Input label="Chance of winning (%)" type="number" min={0} max={100} value={f.probability ?? ''} onChange={(e) => set('probability', e.target.value === '' ? null : Number(e.target.value))} />}
+        )}
+
+        {fin && <AmountInput size="md" label="Contract value" value={f.contract_value} onChange={(v) => set('contract_value', v)} hint="What the client will pay in total" />}
+        {fin && pipeline && (
+          <Input label="Chance of winning (%)" type="number" inputMode="numeric" min={0} max={100} value={f.probability ?? ''}
+            onChange={(e) => set('probability', e.target.value === '' ? null : Number(e.target.value))} />
+        )}
+
+        {fin && !edit && cv > 0 && (
+          <div>
+            <Label extra="(optional)">Payment plan</Label>
+            <ChoiceList<Plan> label="Payment plan" value={plan} onChange={setPlan} options={[
+              { value: 'none', label: 'No plan for now', hint: 'Add payments later on the project page' },
+              ...(Object.keys(plans) as Exclude<Plan, 'none'>[]).map((k) => ({
+                value: k,
+                label: plans[k].label,
+                hint: plans[k].steps.map((s) => `${s.title} ${money(Math.round((cv * s.pct) / 100))}`).join(' · '),
+              })),
+            ]} />
+            {plan !== 'none' && <p className="mt-2 px-1 text-sm text-slate">You can change amounts and dates on the project page.</p>}
           </div>
         )}
-        {fin && !edit && (f.contract_value ?? 0) > 0 && (
-          <div className="rounded-xl bg-sunk p-3">
-            <p className="text-sm font-medium">Payment plan <span className="font-normal text-slate">(optional)</span></p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {[
-                { label: 'Full payment', plan: [{ title: 'Full payment', pct: 100 }] },
-                { label: '50 / 50', plan: [{ title: 'Advance', pct: 50 }, { title: 'On delivery', pct: 50 }] },
-                { label: '40 / 30 / 30', plan: [{ title: 'Advance', pct: 40 }, { title: 'Design approved', pct: 30 }, { title: 'On delivery', pct: 30 }] },
-              ].map((o) => (
-                <button key={o.label} type="button" onClick={() => setMilestones(o.plan)}
-                  className={cn('h-8 rounded-full px-3 text-sm', JSON.stringify(milestones) === JSON.stringify(o.plan) ? 'bg-ink text-on-ink' : 'bg-sheet text-slate hover:text-ink')}>{o.label}</button>
-              ))}
-              {milestones.length > 0 && <button type="button" onClick={() => setMilestones([])} className="h-8 px-2 text-sm text-slate underline">None</button>}
-            </div>
-            {milestones.length > 0 && <p className="mt-2 text-sm text-slate">You can change amounts and dates on the project page.</p>}
-          </div>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          <Input label="Start" type="date" value={f.start_date} onChange={(e) => set('start_date', e.target.value)} />
-          <Input label="Deadline" type="date" value={f.deadline} onChange={(e) => set('deadline', e.target.value)} />
-        </div>
+
+        <Input label="Start" type="date" value={f.start_date} onChange={(e) => set('start_date', e.target.value)} />
+        <Input label="Deadline" type="date" value={f.deadline} onChange={(e) => set('deadline', e.target.value)} />
+
         {members.length > 1 && (
           <div>
-            <p className="mb-1.5 text-sm font-medium text-slate">Team</p>
-            <div className="flex flex-wrap gap-1.5">
-              {members.filter((m) => m.status !== 'disabled').map((m) => {
-                const on = f.member_ids.includes(m.id)
-                return (
-                  <button key={m.id} type="button" onClick={() => toggleMember(m.id)} aria-pressed={on}
-                    className={cn('flex h-9 items-center gap-2 rounded-full pr-3 pl-1 text-sm', on ? 'bg-ink text-on-ink' : 'bg-sunk text-slate hover:text-ink')}>
-                    <Avatar name={m.full_name} color={m.color} size={26} /> {m.full_name.split(' ')[0]}
-                  </button>
-                )
-              })}
-            </div>
-            {f.member_ids.length > 0 && (
-              <Select className="mt-3" label="Lead" value={f.lead_member_id} onChange={(e) => set('lead_member_id', e.target.value)} placeholder="Nobody in charge">
-                {members.filter((m) => f.member_ids.includes(m.id)).map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
-              </Select>
-            )}
+            <Label>Team</Label>
+            <PeopleChecklist label="Team" people={people} value={f.member_ids} onChange={(ids) => set('member_ids', ids)} meId={me.id} />
           </div>
         )}
+        {members.length > 1 && f.member_ids.length > 0 && (
+          <Select label="Lead" value={f.lead_member_id} onChange={(e) => set('lead_member_id', e.target.value)} placeholder="Nobody in charge" hint="The one person in charge of this project">
+            {leads.map((m) => <option key={m.id} value={m.id}>{m.full_name}</option>)}
+          </Select>
+        )}
+
         <Textarea label="About this project" value={f.description} onChange={(e) => set('description', e.target.value)} placeholder="Scope, what's included, special terms" />
+
         <div>
-          <p className="mb-1.5 text-sm font-medium text-slate">Links</p>
-          <div className="flex flex-col gap-2">
+          <Label>Links</Label>
+          <div className="flex flex-col gap-3">
             {f.links.map((l, i) => (
-              <div key={i} className="flex gap-2">
-                <input value={l.label ?? ''} placeholder="Label" onChange={(e) => set('links', f.links.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))}
-                  className="h-11 w-28 rounded-xl border border-rule-strong bg-sheet px-3 focus:border-indigo focus:outline-none" />
-                <input value={l.url} placeholder="https://" type="url" onChange={(e) => set('links', f.links.map((x, j) => (j === i ? { ...x, url: e.target.value } : x)))}
-                  className="h-11 min-w-0 flex-1 rounded-xl border border-rule-strong bg-sheet px-3 focus:border-indigo focus:outline-none" />
-                <button type="button" aria-label="Remove link" onClick={() => set('links', f.links.filter((_, j) => j !== i))} className="px-2 text-faint hover:text-ink"><X className="size-4" /></button>
+              <div key={i} className="ledger overflow-hidden rounded-xl border border-rule-strong bg-sheet focus-within:border-indigo">
+                <div className="flex items-center">
+                  <input value={l.label ?? ''} placeholder="Name, e.g. Figma or Live site" aria-label={`Link ${i + 1} name`} onChange={(e) => setLink(i, { label: e.target.value })}
+                    className="h-11 min-w-0 flex-1 bg-transparent px-3 placeholder:text-faint focus:outline-none" />
+                  <button type="button" aria-label={`Remove link ${i + 1}`} onClick={() => set('links', f.links.filter((_, j) => j !== i))}
+                    className="inline-flex size-11 shrink-0 items-center justify-center text-faint hover:text-ink"><X className="size-4" /></button>
+                </div>
+                <input value={l.url} placeholder="https://" type="url" inputMode="url" aria-label={`Link ${i + 1} address`} onChange={(e) => setLink(i, { url: e.target.value })}
+                  className="h-11 w-full bg-transparent px-3 placeholder:text-faint focus:outline-none" />
               </div>
             ))}
-            <button type="button" onClick={() => set('links', [...f.links, { label: '', url: '' }])} className="flex items-center gap-1.5 self-start text-sm font-medium text-indigo">
+            <button type="button" onClick={() => set('links', [...f.links, { label: '', url: '' }])}
+              className="flex h-11 items-center justify-center gap-1.5 rounded-xl border border-dashed border-rule-strong text-sm font-medium text-indigo transition-colors hover:bg-sheet">
               <Plus className="size-4" /> Add a link (Figma, repo, live site)
             </button>
           </div>
         </div>
+
         <div>
-          <p className="mb-1.5 text-sm font-medium text-slate">Colour</p>
-          <div className="flex gap-2">
-            {swatches.map((c) => (
-              <button key={c} type="button" aria-label={`Colour ${c}`} aria-pressed={f.color === c} onClick={() => set('color', c)}
-                className={cn('size-8 rounded-full ring-offset-2 ring-offset-sheet', f.color === c && 'ring-2 ring-ink')} style={{ background: c }} />
-            ))}
+          <Label>Colour</Label>
+          <div className="relative flex h-11 items-center gap-3 rounded-xl border border-rule-strong bg-sheet px-3 has-[select:focus-visible]:border-indigo">
+            <span aria-hidden className="size-5 shrink-0 rounded-full" style={{ background: f.color }} />
+            <span aria-hidden className="min-w-0 flex-1 truncate">{swatch?.name ?? 'Custom colour'}</span>
+            <ChevronDown aria-hidden className="size-4 shrink-0 text-faint" />
+            <select aria-label="Colour" value={swatch?.value ?? f.color} onChange={(e) => set('color', e.target.value)}
+              className="absolute inset-0 size-full cursor-pointer appearance-none opacity-0 text-[16px]">
+              {swatches.map((s) => <option key={s.value} value={s.value}>{s.name}</option>)}
+              {!swatch && <option value={f.color}>Custom colour</option>}
+            </select>
           </div>
+          <p className="mt-1.5 px-1 text-sm text-faint">The dot shown next to the project in lists.</p>
         </div>
       </div>
     </Sheet>

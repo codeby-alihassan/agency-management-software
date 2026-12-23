@@ -8,6 +8,8 @@ import { useDebounced } from '@/lib/hooks'
 import { money } from '@/lib/money'
 import type { SearchHit } from '@/lib/types'
 import { quick, useQuick } from './quick'
+import { drawer } from './drawer'
+import { sections } from './nav'
 
 const icons: Record<string, typeof Search> = {
   transaction: Wallet, loan: Handshake, project: FolderKanban, client: User, idea: Lightbulb, task: CheckSquare, doc: FileText, meeting: CalendarDays, decision: Gavel,
@@ -36,32 +38,17 @@ export function CommandPalette() {
       ].filter((a) => a.show),
     [can, nav],
   )
-  const pages = [
-    { label: 'Home', to: '/' },
-    { label: 'Money', to: '/money', perm: 'finance.view' },
-    { label: 'Money history', to: '/money/history', perm: 'finance.view' },
-    { label: 'Profit distributions', to: '/money/distributions', perm: 'finance.view' },
-    { label: 'Loans and credit', to: '/money/loans', perm: 'finance.view' },
-    { label: 'Bills and reminders', to: '/money/bills', perm: 'finance.view' },
-    { label: 'Reports', to: '/money/reports', perm: 'finance.view' },
-    { label: 'Projects', to: '/projects', perm: 'projects.view' },
-    { label: 'Clients', to: '/projects/clients', perm: 'projects.view' },
-    { label: 'Products', to: '/projects/products', perm: 'projects.view' },
-    { label: 'Ideas', to: '/ideas', perm: 'ideas.view' },
-    { label: 'Plan', to: '/plan', perm: 'plan.view' },
-    { label: 'Tasks', to: '/plan/tasks', perm: 'plan.view' },
-    { label: 'Goals', to: '/plan/goals', perm: 'plan.view' },
-    { label: 'Meetings', to: '/plan/meetings', perm: 'plan.view' },
-    { label: 'Decisions', to: '/plan/decisions', perm: 'plan.view' },
-    { label: 'Documents', to: '/plan/docs', perm: 'plan.view' },
-    { label: 'Calendar', to: '/plan/calendar', perm: 'plan.view' },
-    { label: 'Settings', to: '/settings' },
-  ].filter((p) => !p.perm || can(p.perm))
+  // every page in the menu, named the way the menu names it ("Money: Bills")
+  const pages = sections.flatMap((sec) => sec.groups.flatMap((g) => g.items.flatMap((i) => [
+    { label: `${sec.label}: ${i.label}`, to: i.to, perm: i.perm },
+    ...(i.children ?? []).slice(1).map((c) => ({ label: `${i.label}: ${c.label}`, to: c.to, perm: i.perm })),
+  ]))).filter((p) => !p.perm || can(p.perm))
 
   const t = text.trim().toLowerCase()
   const match = (s: string) => !t || s.toLowerCase().includes(t)
   const go = (to: string) => {
     quick.close()
+    drawer.close()
     setText('')
     nav(to)
   }

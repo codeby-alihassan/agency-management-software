@@ -4,6 +4,49 @@ import { Switch as RSwitch } from 'radix-ui'
 import { cn } from '@/lib/cn'
 import { money } from '@/lib/money'
 
+/**
+ * Pick one of a few options, as a vertical list with a radio mark (the app lays everything out
+ * vertically). Use for choices inside forms and settings, and for page filters that aren't in
+ * the menu. `help` is an optional long-press help key for each option.
+ */
+export function ChoiceList<T extends string>({ value, onChange, options, className, label }: {
+  value: T
+  onChange: (v: T) => void
+  options: { value: T; label: ReactNode; hint?: ReactNode; icon?: ReactNode; count?: number; help?: string }[]
+  className?: string
+  label?: string
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className={cn('ledger overflow-hidden rounded-2xl bg-sheet', className)}>
+      {options.map((o) => {
+        const on = o.value === value
+        return (
+          <button
+            key={o.value}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            data-help={o.help}
+            onClick={() => onChange(o.value)}
+            className={cn('flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-sunk/60', on && 'bg-sunk/40')}
+          >
+            {o.icon && <span className="shrink-0 text-slate [&>svg]:size-[18px]">{o.icon}</span>}
+            <span className="min-w-0 flex-1">
+              <span className={cn('block', on && 'font-medium')}>{o.label}</span>
+              {o.hint && <span className="mt-0.5 block text-sm text-slate">{o.hint}</span>}
+            </span>
+            {o.count != null && o.count > 0 && <span className="num text-sm text-faint">{o.count}</span>}
+            <span aria-hidden className={cn('flex size-5 shrink-0 items-center justify-center rounded-full border-2 transition-colors', on ? 'border-indigo' : 'border-rule-strong')}>
+              {on && <span className="size-2.5 rounded-full bg-indigo" />}
+            </span>
+          </button>
+        )
+      })}
+    </div>
+  )
+}
+
+/** Old horizontal tabs. Don't use in new code: use the menu's sub-pages or ChoiceList. */
 export function Segmented<T extends string>({ value, onChange, options, className, size = 'md' }: {
   value: T
   onChange: (v: T) => void

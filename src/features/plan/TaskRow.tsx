@@ -46,6 +46,7 @@ export function TaskRow({ t, showProject = true }: { t: Task; showProject?: bool
         role="checkbox"
         aria-checked={done}
         aria-label={done ? 'Mark as not done' : 'Mark as done'}
+        data-help="work.task.done"
         disabled={!editable}
         onClick={toggle}
         className={cn('mt-0.5 inline-flex size-[22px] shrink-0 items-center justify-center rounded-full border-2 transition-colors',

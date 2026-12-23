@@ -11,7 +11,7 @@ import { Avatar, Chip, Kv, Panel, Section, Skeleton } from '@/components/ui/bits
 import { Menu } from '@/components/ui/menu'
 import { useConfirm } from '@/components/ui/confirm'
 import { quick } from '@/app/quick'
-import { TxnRow } from './shared'
+import { LoadError, TxnRow } from './shared'
 import { distName, distStatus } from './Distributions'
 
 export default function DistributionDetail() {
@@ -23,7 +23,14 @@ export default function DistributionDetail() {
   const approve = useAction('approve_distribution', { success: (r: Distribution) => (r.status === 'confirmed' ? 'Approved. The split is now confirmed.' : 'Approved') })
   const voidD = useAction('void_distribution', { success: 'Split voided. Its entries are unlocked.' })
   const d = q.data
-  if (!d) return <Page width="narrow"><Skeleton className="h-96" /></Page>
+  if (!d) {
+    return (
+      <Page width="narrow">
+        <PageHeader back="/money/distributions" title="Profit split" />
+        {q.isError ? <LoadError error={q.error} onRetry={() => q.refetch()} /> : <Skeleton className="h-96 rounded-2xl" />}
+      </Page>
+    )
+  }
   const st = distStatus[d.status]
   const mine = d.needed_approvals.find((a) => a.member_id === me.id)
   const hasPayouts = (d.payouts ?? []).some((p) => p.status === 'posted')
@@ -60,7 +67,7 @@ export default function DistributionDetail() {
               ))}
             </ul>
             {mine && !mine.approved && (
-              <Button className="mt-4" variant="primary" loading={approve.isPending} onClick={() => approve.mutate({ id: d.id })}>Approve this split</Button>
+              <Button className="mt-4" variant="primary" loading={approve.isPending} data-help="money.split.approve" onClick={() => approve.mutate({ id: d.id })}>Approve this split</Button>
             )}
           </Panel>
         )}
@@ -71,8 +78,8 @@ export default function DistributionDetail() {
           <Kv k="Expenses" v={<span className="num">−{money(d.expenses)}</span>} />
           {d.adjustments !== 0 && <Kv k="Reserve moves" v={<span className="num">{money(d.adjustments, { sign: true })}</span>} />}
           <Kv k={<span className="font-semibold text-ink">Profit</span>} v={<span className="num font-semibold">{money(d.net)}</span>} className="border-t border-rule" />
-          <Kv k="Kept in reserve" v={<span className="num">{money(d.reserve_amount)}</span>} />
-          <Kv k="Shared between owners" v={<span className="num">{money(d.distributable)}</span>} />
+          <div data-help="money.split.kept"><Kv k="Kept in reserve" v={<span className="num">{money(d.reserve_amount)}</span>} /></div>
+          <div data-help="money.split.shared"><Kv k="Shared between owners" v={<span className="num">{money(d.distributable)}</span>} /></div>
         </Panel>
 
         <Section title="Owners">
@@ -89,10 +96,10 @@ export default function DistributionDetail() {
                       {d.status === 'confirmed' && (s.paid ? ` · paid ${money(s.paid)}` : ' · not paid yet')}
                     </p>
                   </div>
-                  <div className="text-right">
+                  <div className="flex shrink-0 flex-col items-end text-right">
                     <p className="num font-medium">{money(s.payable)}</p>
                     {d.status === 'confirmed' && remaining > 0 && can('finance.distribute') && (
-                      <Button size="sm" variant="primary" className="mt-1" onClick={() => quick.open({ type: 'txn', kind: 'payout', preset: { owner_id: s.owner_id, amount: remaining, distribution_ref: d.id, title: `Payout from ${distName(d)}` } })}>Pay</Button>
+                      <Button size="sm" variant="primary" className="mt-1" data-help="money.split.pay" onClick={() => quick.open({ type: 'txn', kind: 'payout', preset: { owner_id: s.owner_id, amount: remaining, distribution_ref: d.id, title: `Payout from ${distName(d)}` } })}>Pay</Button>
                     )}
                     {d.status === 'confirmed' && remaining <= 0 && <Chip tone="in" className="mt-1">Paid</Chip>}
                   </div>

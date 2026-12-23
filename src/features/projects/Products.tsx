@@ -1,18 +1,16 @@
 import { useState } from 'react'
-import { Package } from 'lucide-react'
+import { ChevronRight, Package, Plus } from 'lucide-react'
 import { useApi, useAction } from '@/lib/api'
 import { useCompany } from '@/lib/session'
 import { money } from '@/lib/money'
 import type { Product } from '@/lib/types'
 import { Page, PageHeader } from '@/components/ui/page'
-import { Button } from '@/components/ui/button'
-import { Empty, Panel, RowsSkeleton } from '@/components/ui/bits'
+import { Button, IconButton } from '@/components/ui/button'
+import { Empty, Panel, RowsSkeleton, Switch } from '@/components/ui/bits'
 import { IconBadge } from '@/components/ui/row'
 import { Sheet } from '@/components/ui/sheet'
 import { Input, Select, Textarea } from '@/components/ui/field'
 import { AmountInput } from '@/components/ui/amount-input'
-import { Switch } from '@/components/ui/bits'
-import { ProjectsNav } from './shared'
 
 const pricing: Record<string, string> = { one_time: 'One-time', subscription: 'Subscription', custom: 'Custom quote' }
 
@@ -22,24 +20,40 @@ export default function Products() {
   const list = useApi<Product[]>('list_products', {})
   const [open, setOpen] = useState<Product | 'new' | null>(null)
   const fin = can('finance.view')
+  const edit = can('projects.edit')
   return (
     <Page>
-      <PageHeader title="Products" sub="What you sell more than once, so you can see which one earns the most." actions={can('projects.edit') && <Button variant="primary" onClick={() => setOpen('new')}>New product</Button>} />
-      <ProjectsNav />
+      <PageHeader
+        title="Products and services"
+        sub="What you sell more than once, so you can see which one earns the most."
+        actions={edit && (
+          <>
+            <IconButton label="New product" className="md:hidden" data-help="work.products.new" onClick={() => setOpen('new')}><Plus className="size-[22px]" /></IconButton>
+            <Button variant="primary" className="hidden md:inline-flex" icon={<Plus className="size-4" />} data-help="work.products.new" onClick={() => setOpen('new')}>New product</Button>
+          </>
+        )}
+      />
       {list.isPending ? <RowsSkeleton /> : !list.data?.length ? (
-        <Empty icon={<Package />} title="No products yet" action={can('projects.edit') && <Button variant="primary" onClick={() => setOpen('new')}>Add a product</Button>}>
+        <Empty icon={<Package />} title="No products yet" action={edit && <Button variant="primary" icon={<Plus className="size-4" />} onClick={() => setOpen('new')}>Add a product</Button>}>
           For example your POS system, school management system or website package.
         </Empty>
       ) : (
         <Panel className="ledger overflow-hidden">
           {list.data.map((p) => (
-            <button key={p.id} type="button" onClick={() => can('projects.edit') && setOpen(p)} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-sunk/60">
+            <button key={p.id} type="button" disabled={!edit} onClick={() => setOpen(p)}
+              className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors enabled:hover:bg-sunk/60 enabled:active:bg-sunk disabled:cursor-default">
               <IconBadge tone="info"><Package className="size-4" style={p.color ? { color: p.color } : undefined} /></IconBadge>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{p.name}{p.status !== 'active' && <span className="font-normal text-faint"> (retired)</span>}</p>
                 <p className="truncate text-sm text-slate">{[p.pricing_model && pricing[p.pricing_model], fin && p.price ? money(p.price) : null, p.projects ? `${p.projects} projects` : null].filter(Boolean).join(' · ') || p.description}</p>
               </div>
-              {fin && p.revenue != null && <span className="num text-sm font-medium">{money(p.revenue)}</span>}
+              {fin && p.revenue != null && (
+                <div className="shrink-0 text-right">
+                  <p className="num text-sm font-medium">{money(p.revenue)}</p>
+                  <p className="text-xs text-faint">earned</p>
+                </div>
+              )}
+              {edit && <ChevronRight className="hidden size-4 shrink-0 text-faint sm:block" aria-hidden />}
             </button>
           ))}
         </Panel>
@@ -58,12 +72,11 @@ function ProductSheet({ edit, onClose }: { edit?: Product; onClose: () => void }
       <div className="flex flex-col gap-4">
         <Input label="Name" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Retail POS" autoFocus={!edit} />
         <Textarea label="What it is" value={f.description} onChange={(e) => setF({ ...f, description: e.target.value })} />
-        <div className="grid grid-cols-2 gap-3">
-          <Select label="Pricing" value={f.pricing_model} onChange={(e) => setF({ ...f, pricing_model: e.target.value })}>
-            {Object.entries(pricing).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </Select>
-          <AmountInput size="md" label="Usual price" value={f.price} onChange={(v) => setF({ ...f, price: v })} />
-        </div>
+        <Select label="Pricing" value={f.pricing_model} onChange={(e) => setF({ ...f, pricing_model: e.target.value })}>
+          {Object.entries(pricing).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          {f.pricing_model && !(f.pricing_model in pricing) && <option value={f.pricing_model}>{f.pricing_model}</option>}
+        </Select>
+        <AmountInput size="md" label="Usual price" value={f.price} onChange={(v) => setF({ ...f, price: v })} />
         {edit && <Switch label="Retired" hint="No longer sold. Past sales stay in reports." checked={f.status !== 'active'} onChange={(v) => setF({ ...f, status: v ? 'retired' : 'active' })} />}
       </div>
     </Sheet>

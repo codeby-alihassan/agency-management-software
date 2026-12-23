@@ -8,10 +8,24 @@ import type { Meeting, Project } from '@/lib/types'
 import { Sheet } from '@/components/ui/sheet'
 import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/field'
-import { Avatar } from '@/components/ui/bits'
-import { cn } from '@/lib/cn'
+import { PeopleChecklist } from '@/features/projects/shared'
 
-const lengths = [{ m: 15, l: '15 min' }, { m: 30, l: '30 min' }, { m: 60, l: '1 hour' }, { m: 120, l: '2 hours' }]
+const lengths = [
+  { m: 15, l: '15 minutes' },
+  { m: 30, l: '30 minutes' },
+  { m: 45, l: '45 minutes' },
+  { m: 60, l: '1 hour' },
+  { m: 90, l: '1½ hours' },
+  { m: 120, l: '2 hours' },
+  { m: 180, l: '3 hours' },
+]
+
+function lengthLabel(m: number) {
+  if (m < 60) return `${m} minutes`
+  const h = Math.floor(m / 60)
+  const rest = m % 60
+  return rest ? `${h} h ${rest} min` : `${h} hours`
+}
 
 export default function MeetingSheet({ open, onClose, edit, preset }: { open: boolean; onClose: () => void; edit?: Meeting; preset?: Partial<Meeting> }) {
   const nav = useNavigate()
@@ -39,34 +53,26 @@ export default function MeetingSheet({ open, onClose, edit, preset }: { open: bo
       location: f.location || null, attendee_ids: f.attendee_ids, project_id: f.project_id || null, agenda: f.agenda || null,
     })
   }
-  const toggle = (id: string) => set('attendee_ids', f.attendee_ids.includes(id) ? f.attendee_ids.filter((x) => x !== id) : [...f.attendee_ids, id])
+  // people who left stay ticked on old meetings, so they are listed too
+  const people = members.filter((m) => m.status !== 'disabled' || f.attendee_ids.includes(m.id))
+  const valid = !!f.title.trim() && !!f.date && !!f.time
+
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()} title={edit ? 'Edit meeting' : 'New meeting'}
-      footer={<Button variant="primary" size="lg" block loading={save.isPending} disabled={!f.title.trim()} onClick={submit}>{edit ? 'Save' : 'Add meeting'}</Button>}>
+      footer={<Button variant="primary" size="lg" block loading={save.isPending} disabled={!valid} onClick={submit}>{edit ? 'Save' : 'Add meeting'}</Button>}>
       <div className="flex flex-col gap-4">
         <Input label="What's it about" value={f.title} onChange={(e) => set('title', e.target.value)} placeholder="e.g. Weekly partners meeting" autoFocus={!edit} />
-        <div className="grid grid-cols-2 gap-3">
-          <Input label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} />
-          <Input label="Time" type="time" value={f.time} onChange={(e) => set('time', e.target.value)} />
-        </div>
-        <div className="flex flex-wrap gap-1.5">
-          {lengths.map((x) => (
-            <button key={x.m} type="button" aria-pressed={f.minutes === x.m} onClick={() => set('minutes', x.m)}
-              className={cn('h-8 rounded-full px-3 text-sm', f.minutes === x.m ? 'bg-ink text-on-ink' : 'bg-sunk text-slate hover:text-ink')}>{x.l}</button>
-          ))}
-        </div>
+        <Input label="Date" type="date" value={f.date} onChange={(e) => set('date', e.target.value)} />
+        <Input label="Starts at" type="time" value={f.time} onChange={(e) => set('time', e.target.value)} />
+        <Select label="How long" value={String(f.minutes)} onChange={(e) => set('minutes', Number(e.target.value))}>
+          {lengths.map((x) => <option key={x.m} value={x.m}>{x.l}</option>)}
+          {f.minutes > 0 && !lengths.some((x) => x.m === f.minutes) && <option value={f.minutes}>{lengthLabel(f.minutes)}</option>}
+        </Select>
         <Input label="Where" value={f.location} onChange={(e) => set('location', e.target.value)} placeholder="Office, client's shop, Google Meet link" />
         {members.length > 1 && (
           <div>
             <p className="mb-1.5 text-sm font-medium text-slate">Who's coming</p>
-            <div className="flex flex-wrap gap-1.5">
-              {members.filter((m) => m.status !== 'disabled').map((m) => (
-                <button key={m.id} type="button" aria-pressed={f.attendee_ids.includes(m.id)} onClick={() => toggle(m.id)}
-                  className={cn('flex h-9 items-center gap-2 rounded-full pr-3 pl-1 text-sm', f.attendee_ids.includes(m.id) ? 'bg-ink text-on-ink' : 'bg-sunk text-slate hover:text-ink')}>
-                  <Avatar name={m.full_name} color={m.color} size={26} /> {m.id === me.id ? 'Me' : m.full_name.split(' ')[0]}
-                </button>
-              ))}
-            </div>
+            <PeopleChecklist label="Who's coming" people={people} value={f.attendee_ids} onChange={(ids) => set('attendee_ids', ids)} meId={me.id} />
           </div>
         )}
         {(projects.data ?? []).length > 0 && (

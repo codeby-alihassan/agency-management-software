@@ -107,7 +107,7 @@ export function VoiceNote({ file, compact, showAuthor, defaultOpen }: { file: Fi
         </div>
       )}
       <div className="flex items-center gap-3">
-        <button type="button" onClick={toggle} disabled={!url} aria-label={playing ? 'Pause' : 'Play voice note'}
+        <button type="button" onClick={toggle} disabled={!url} data-help="ideas.voice.play" aria-label={playing ? 'Pause' : 'Play voice note'}
           className={cn('inline-flex shrink-0 items-center justify-center rounded-full bg-ink text-on-ink transition-transform active:scale-95 disabled:opacity-40', compact ? 'size-9' : 'size-11')}>
           {playing ? <Pause className="size-4" fill="currentColor" /> : <Play className="size-4 translate-x-px" fill="currentColor" />}
         </button>
