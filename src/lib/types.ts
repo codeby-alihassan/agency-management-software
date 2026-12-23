@@ -91,6 +91,8 @@ export interface Session {
   member: Member | null
   can_setup?: boolean
   disabled?: boolean
+  /** Filled in by the cloud backend from the sign-in, not by the database. */
+  must_change_password?: boolean
   permissions?: string[]
   company?: Company
   members?: Member[]

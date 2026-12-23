@@ -151,7 +151,7 @@ export default function Setup({ backend }: { backend: Backend }) {
             {step === 2 && (
               <>
                 <p className="text-slate">
-                  Ownership is who owns the company. Profit share is how profit is split when you distribute it. They're usually the same, but they don't have to be. Partners with an email get an invite to sign in.
+                  Ownership is who owns the company. Profit share is how profit is split when you distribute it. They're usually the same, but they don't have to be. Partners with an email are added to Settings → People, where you give them a password to sign in.
                 </p>
                 <div className="ledger rounded-2xl bg-sheet">
                   {owners.map((o, i) => (

@@ -20,7 +20,8 @@ wizard asks for your company name, the owners and their shares.
 
 On-device mode is for trying things out. Two people can share one device with
 **Settings → My profile → Switch to …**, but phones won't see each other's
-entries. For that, connect Supabase.
+entries. For that, connect Supabase. Passwords aren't checked on-device: the
+browser itself is the lock.
 
 ## Go live with Supabase
 
@@ -43,24 +44,16 @@ phone stays in sync.
    API can't reach the tables directly; every read and write goes through
    functions that check the person's role first.
 
-3. **Set up sign-in by email code.** In the dashboard, open
-   Authentication → Sign In / Providers → Email and make sure email sign-in is on.
-   Then Authentication → Emails → **Magic Link** template: the app asks for a
-   6-digit code, so put the code in the email, for example:
+3. **Deploy the sign-in function.** People sign in with a username (or email)
+   and a password. No email is ever sent, so you don't need an SMTP server:
 
-   ```html
-   <h2>Your Company OS code</h2>
-   <p>Enter this code to sign in: <strong>{{ .Token }}</strong></p>
-   <p>It works for one hour. If you didn't ask for it, ignore this email.</p>
+   ```bash
+   supabase functions deploy logins
    ```
 
-   Put the same code in the **Confirm signup** template too: someone signing in for
-   the very first time gets that email instead of the Magic Link one.
-
-   Under Authentication → URL Configuration, set **Site URL** to the address where
-   you'll host the app. For more than a few emails an hour, add your own SMTP
-   server under Authentication → Emails → SMTP Settings (Supabase's built-in
-   sender is rate-limited).
+   Recommended: under Authentication → Sign In / Providers, turn off
+   **Allow new users to sign up**. The app never signs anyone up itself; an admin
+   gives each person their login from Settings → People.
 
 4. **Point the app at your project.** Copy `.env.example` to `.env.local` and fill in
    the Project URL and the anon (public) key from Project Settings → API:
@@ -88,11 +81,17 @@ phone stays in sync.
    On these hosts, set the two `VITE_…` values as build environment variables
    instead of committing `.env.local`.
 
-6. **First sign-in.** Open the app, sign in with your email, and the setup wizard
-   creates the company and makes you Admin. Invite your partner from
-   **Settings → People**; when they sign in with that email they're linked to
-   their owner profile. Only one company can be set up per project, so anyone else
-   who signs in sees a "no access" page and none of your data.
+6. **First sign-in.** On a new install, sign in with the default login:
+   username `admin123`, password `password.admin`. The app first makes you choose
+   your own password, then the setup wizard creates the company and makes you
+   Admin. The default login works only until the company is set up, so do this
+   right after deploying.
+
+   Give your partner a login from **Settings → People → Add a person**: a
+   username and a temporary password. They choose their own after signing in. A
+   partner you entered with an email in the setup wizard is already in People;
+   use **Set a new password** on their row. Anyone who forgets their password gets
+   a new temporary one the same way.
 
 ## Voice notes: written version and short version (optional)
 

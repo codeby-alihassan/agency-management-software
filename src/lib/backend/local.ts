@@ -1,6 +1,7 @@
 import { PGliteWorker } from '@electric-sql/pglite/worker'
 import authStub from './auth-stub.sql?raw'
 import { blobstore } from './blobstore'
+import { loginEmail } from '../login'
 import { type AuthUser, type Backend, AppError, toAppError } from './types'
 
 const migrations = import.meta.glob('/supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
@@ -67,6 +68,19 @@ export async function createLocalBackend(): Promise<Backend> {
   const emit = () => listeners.forEach((l) => l())
   window.addEventListener('storage', (e) => e.key === USER_KEY && emit())
 
+  /** Uses the app as this person on this device, adding them to the stand-in auth table. */
+  async function actAs(email: string) {
+    const clean = email.trim().toLowerCase()
+    const existing = await pg.query<{ id: string }>('select id from auth.users where lower(email) = $1', [clean])
+    const id = existing.rows[0]?.id ?? crypto.randomUUID()
+    if (!existing.rows.length) {
+      await pg.query('insert into auth.users (id, email) values ($1, $2)', [id, clean])
+      await flushToDisk()
+    }
+    localStorage.setItem(USER_KEY, JSON.stringify({ id, email: clean }))
+    emit()
+  }
+
   const subs = new Set<(entity: string) => void>()
   channel?.addEventListener('message', (e) => subs.forEach((s) => s(String(e.data))))
 
@@ -102,19 +116,14 @@ export async function createLocalBackend(): Promise<Backend> {
         listeners.add(cb)
         return () => listeners.delete(cb)
       },
-      async start(email) {
-        const clean = email.trim().toLowerCase()
-        const existing = await pg.query<{ id: string }>('select id from auth.users where lower(email) = $1', [clean])
-        const id = existing.rows[0]?.id ?? crypto.randomUUID()
-        if (!existing.rows.length) {
-          await pg.query('insert into auth.users (id, email) values ($1, $2)', [id, clean])
-          await flushToDisk()
-        }
-        localStorage.setItem(USER_KEY, JSON.stringify({ id, email: clean }))
-        emit()
-        return 'signed_in'
+      // this browser is the lock in on-device mode, so passwords aren't checked
+      async signIn(login) {
+        await actAs(loginEmail(login))
       },
-      async verify() {},
+      async changePassword() {},
+      async switchTo(email) {
+        await actAs(email)
+      },
       async signOut() {
         localStorage.removeItem(USER_KEY)
         emit()

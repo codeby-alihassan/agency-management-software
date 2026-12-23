@@ -1,5 +1,19 @@
 import { createClient } from '@supabase/supabase-js'
+import { loginEmail } from '../login'
 import { type Backend, AppError, toAppError } from './types'
+
+/** The `{ error }` message an edge function sent back, if it sent one. */
+async function functionError(error: unknown, fallback: string) {
+  try {
+    const body = await (error as { context?: Response }).context?.json()
+    if (body?.error) return String(body.error)
+  } catch {
+    // not JSON: use the fallback
+  }
+  return fallback
+}
+
+const wrongLogin = (e: { code?: string; message: string }) => e.code === 'invalid_credentials' || /invalid login credentials/i.test(e.message)
 
 export function createCloudBackend(url: string, key: string): Backend {
   const sb = createClient(url, key, {
@@ -12,13 +26,19 @@ export function createCloudBackend(url: string, key: string): Backend {
     async rpc<T>(name: string, p?: unknown): Promise<T> {
       const { data, error } = await sb.rpc(name, { p: p ?? {} })
       if (error) throw toAppError(error)
+      if (name === 'session' && data?.authenticated) {
+        // read from the sign-in itself: it changes the moment a new password is
+        // saved, while the copy inside the access token waits for the next refresh
+        const { data: s } = await sb.auth.getSession()
+        data.must_change_password = !!s.session?.user.user_metadata?.must_change_password
+      }
       return data as T
     },
     auth: {
       async user() {
         const { data } = await sb.auth.getSession()
         const u = data.session?.user
-        return u ? { id: u.id, email: u.email ?? '' } : null
+        return u ? { id: u.id, email: u.email ?? '', mustChangePassword: !!u.user_metadata?.must_change_password } : null
       },
       onChange(cb) {
         const { data } = sb.auth.onAuthStateChange((event) => {
@@ -26,14 +46,23 @@ export function createCloudBackend(url: string, key: string): Backend {
         })
         return () => data.subscription.unsubscribe()
       },
-      async start(email) {
-        const { error } = await sb.auth.signInWithOtp({ email: email.trim().toLowerCase(), options: { shouldCreateUser: true } })
-        if (error) throw new AppError(error.message, 'auth')
-        return 'code_sent'
+      async signIn(login, password) {
+        const email = loginEmail(login)
+        let { error } = await sb.auth.signInWithPassword({ email, password })
+        if (error && wrongLogin(error)) {
+          // on a brand-new install the default admin login creates the first account
+          const first = await sb.functions.invoke('logins', { body: { action: 'first_admin', login, password } })
+          if (!first.error) ({ error } = await sb.auth.signInWithPassword({ email, password }))
+        }
+        if (error) throw new AppError(wrongLogin(error) ? 'Wrong username or password' : error.message, 'auth')
       },
-      async verify(email, code) {
-        const { error } = await sb.auth.verifyOtp({ email: email.trim().toLowerCase(), token: code.trim(), type: 'email' })
-        if (error) throw new AppError(/expired|invalid/i.test(error.message) ? 'That code is wrong or has expired. Ask for a new one.' : error.message, 'auth')
+      async changePassword(password) {
+        const { error } = await sb.auth.updateUser({ password, data: { must_change_password: false } })
+        if (error) throw new AppError(error.code === 'same_password' ? 'Choose a password different from the one you have now' : error.message, 'auth')
+      },
+      async setPassword(login, password) {
+        const { error } = await sb.functions.invoke('logins', { body: { action: 'set_password', login, password } })
+        if (error) throw new AppError(await functionError(error, "Couldn't save this password"), 'auth')
       },
       async signOut() {
         await sb.auth.signOut()

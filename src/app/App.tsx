@@ -11,6 +11,7 @@ import { router } from './routes'
 const SignIn = lazy(() => import('@/features/auth/SignIn'))
 const Setup = lazy(() => import('@/features/auth/Setup'))
 const NoAccess = lazy(() => import('@/features/auth/NoAccess'))
+const ChangePassword = lazy(() => import('@/features/auth/ChangePassword'))
 
 function Root() {
   const b = useBackendQuery()
@@ -24,6 +25,7 @@ function Root() {
         if (loading) return <Splash />
         if (error || !session) return <Fatal error={error} retry={() => queryClient.invalidateQueries()} />
         if (!session.authenticated) return <Suspense fallback={<Splash />}><SignIn backend={backend} /></Suspense>
+        if (session.must_change_password) return <Suspense fallback={<Splash />}><ChangePassword backend={backend} /></Suspense>
         if (!session.member) {
           return (
             <Suspense fallback={<Splash />}>

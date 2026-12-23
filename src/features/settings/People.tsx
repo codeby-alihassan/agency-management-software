@@ -1,8 +1,11 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { Lock, Plus } from 'lucide-react'
 import { useAction } from '@/lib/api'
 import { useCompany } from '@/lib/session'
 import { ago } from '@/lib/dates'
+import { loginEmail, loginName, loginProblem, MIN_PASSWORD } from '@/lib/login'
 import type { Member, Role } from '@/lib/types'
 import { Button } from '@/components/ui/button'
 import { Input, Select, Textarea } from '@/components/ui/field'
@@ -17,6 +20,7 @@ export default function People() {
   const confirm = useConfirm()
   const [inviting, setInviting] = useState(false)
   const [role, setRole] = useState<Role | 'new' | null>(null)
+  const [passwordFor, setPasswordFor] = useState<Member | null>(null)
   const save = useAction<Member>('save_member', { success: 'Saved' })
   const sorted = [...members].sort((a, b) => (a.status === 'disabled' ? 1 : 0) - (b.status === 'disabled' ? 1 : 0))
 
@@ -31,7 +35,7 @@ export default function People() {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 font-medium"><span className="truncate">{m.full_name}</span>{m.id === me.id && <span className="shrink-0 text-sm font-normal text-slate">(you)</span>}</span>
                 <span className="block truncate text-sm text-slate">
-                  {[m.email, m.status === 'invited' ? 'hasn\u2019t signed in yet' : m.status === 'disabled' ? 'turned off' : m.last_seen_at && `seen ${ago(m.last_seen_at)}`].filter(Boolean).join(' · ')}
+                  {[loginName(m.email), m.status === 'invited' ? 'hasn\u2019t signed in yet' : m.status === 'disabled' ? 'turned off' : m.last_seen_at && `seen ${ago(m.last_seen_at)}`].filter(Boolean).join(' · ')}
                 </span>
               </span>
               {m.status !== 'active' && <Chip tone={m.status === 'invited' ? 'warn' : 'neutral'}>{m.status === 'invited' ? 'Invited' : 'Off'}</Chip>}
@@ -48,6 +52,7 @@ export default function People() {
                       if (await confirm({ title: `Turn off ${m.full_name}'s access?`, body: 'They can no longer sign in. Everything they added stays.', confirm: 'Turn off', danger: true })) save.mutate({ id: m.id, version: m.version, status: 'disabled' })
                     } },
                     { label: 'Turn access back on', hidden: m.status !== 'disabled', onSelect: () => save.mutate({ id: m.id, version: m.version, status: 'active' }) },
+                    { label: 'Set a new password', hidden: backend.mode !== 'cloud' || !m.email || m.status === 'disabled', onSelect: () => setPasswordFor(m) },
                   ]} />
                 ) : <span className="size-10 shrink-0" />}
               </div>
@@ -56,7 +61,7 @@ export default function People() {
         </Panel>
         <p className="px-1 text-sm text-slate">
           {backend.mode === 'cloud'
-            ? 'A person you add signs in with their email. They get a 6-digit code, no password. Send them the app link yourself.'
+            ? 'People sign in with the username and password you give them, then choose their own password. Send them the app link and their password yourself.'
             : 'In on-device mode, people take turns on this device from My profile.'}
         </p>
       </Section>
@@ -80,6 +85,7 @@ export default function People() {
       </Section>
 
       <InviteSheet open={inviting} onClose={() => setInviting(false)} />
+      {passwordFor && <PasswordSheet member={passwordFor} onClose={() => setPasswordFor(null)} />}
       {role && <RoleSheet role={role === 'new' ? undefined : role} onClose={() => setRole(null)} />}
     </div>
   )
@@ -91,20 +97,94 @@ function summary(perms: string[]) {
 }
 
 function InviteSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const { roles } = useCompany()
+  const qc = useQueryClient()
+  const { roles, backend } = useCompany()
+  const cloud = backend.mode === 'cloud'
   const fallback = roles.find((r) => r.name === 'Team member') ?? roles[roles.length - 1]
-  const [f, setF] = useState({ email: '', full_name: '', role_id: fallback?.id ?? '' })
-  const save = useAction('save_member', { success: 'Person added', onSuccess: () => { setF({ email: '', full_name: '', role_id: fallback?.id ?? '' }); onClose() } })
-  const valid = /^\S+@\S+\.\S+$/.test(f.email.trim()) && f.full_name.trim()
+  const blank = { login: '', full_name: '', role_id: fallback?.id ?? '', password: '' }
+  const [f, setF] = useState(blank)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const loginError = f.login ? loginProblem(f.login) : null
+  const valid = !loginProblem(f.login) && f.full_name.trim() && (!cloud || f.password.length >= MIN_PASSWORD)
+
+  function done(message: string, ok = true) {
+    if (ok) toast.success(message)
+    else toast.error(message, { duration: 8000 })
+    setF(blank)
+    onClose()
+  }
+
+  async function add() {
+    setBusy(true)
+    setError(null)
+    try {
+      await backend.rpc('save_member', { email: loginEmail(f.login), full_name: f.full_name.trim(), role_id: f.role_id })
+      await qc.invalidateQueries()
+      if (cloud) {
+        try {
+          await backend.auth.setPassword!(f.login, f.password)
+        } catch (err) {
+          return done(`${f.full_name.trim()} was added, but the password wasn't saved: ${(err as Error).message} Try again with "Set a new password" on their row.`, false)
+        }
+      }
+      done('Person added')
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return (
     <Sheet open={open} onOpenChange={(v) => !v && onClose()} title="Add a person"
-      footer={<Button variant="primary" size="lg" block loading={save.isPending} disabled={!valid} onClick={() => save.mutate({ email: f.email.trim(), full_name: f.full_name.trim(), role_id: f.role_id })}>Add person</Button>}>
+      footer={<Button variant="primary" size="lg" block loading={busy} disabled={!valid} onClick={add}>Add person</Button>}>
       <div className="flex flex-col gap-4">
         <Input label="Name" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} autoFocus />
-        <Input label="Email" type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} hint="They sign in with this email." />
+        <Input label="Username" autoCapitalize="none" autoCorrect="off" spellCheck={false} value={f.login} onChange={(e) => setF({ ...f, login: e.target.value })}
+          error={loginError} hint="They sign in with this. An email address works too." />
+        {cloud && (
+          <Input label="Password" type="text" autoComplete="off" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })}
+            hint={`At least ${MIN_PASSWORD} characters. They choose their own after signing in.`} />
+        )}
         <Select label="Role" value={f.role_id} onChange={(e) => setF({ ...f, role_id: e.target.value })} hint={roles.find((r) => r.id === f.role_id)?.description ?? undefined}>
           {roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
         </Select>
+        {error && <p className="text-sm text-khata" role="alert">{error}</p>}
+      </div>
+    </Sheet>
+  )
+}
+
+function PasswordSheet({ member, onClose }: { member: Member; onClose: () => void }) {
+  const { backend } = useCompany()
+  const [pw, setPw] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function save() {
+    setBusy(true)
+    setError(null)
+    try {
+      await backend.auth.setPassword!(member.email!, pw)
+      toast.success(`${member.full_name.split(' ')[0]} can sign in with the new password`)
+      onClose()
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <Sheet open onOpenChange={(v) => !v && onClose()} title={`New password for ${member.full_name}`}
+      footer={<Button variant="primary" size="lg" block loading={busy} disabled={pw.length < MIN_PASSWORD} onClick={save}>Save password</Button>}>
+      <div className="flex flex-col gap-4">
+        <p className="text-slate">
+          They sign in as <span className="font-medium text-ink">{loginName(member.email)}</span> with this password, then choose their own. Tell them the password yourself.
+        </p>
+        <Input label="Temporary password" type="text" autoComplete="off" autoFocus value={pw} onChange={(e) => setPw(e.target.value)}
+          hint={`At least ${MIN_PASSWORD} characters.`} error={error} />
       </div>
     </Sheet>
   )

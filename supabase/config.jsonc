@@ -472,12 +472,14 @@
     // },
   },
 
-  // Both functions check the caller themselves (signed in, and allowed to see
-  // ideas or plans) before they spend paid API credits, so the gateway's own
-  // JWT check is off. That also lets the browser's CORS preflight through.
+  // Every function checks the caller itself, so the gateway's own JWT check is
+  // off. That also lets the browser's CORS preflight through. transcribe and
+  // summarize need a signed-in member who can see ideas or plans; logins needs
+  // nobody signed in for the first admin login on a new install.
   "functions": {
     "transcribe": { "verify_jwt": false },
-    "summarize": { "verify_jwt": false }
+    "summarize": { "verify_jwt": false },
+    "logins": { "verify_jwt": false }
   },
 
   "analytics": {

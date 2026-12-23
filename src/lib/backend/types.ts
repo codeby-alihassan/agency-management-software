@@ -3,6 +3,8 @@ export type Mode = 'local' | 'cloud'
 export interface AuthUser {
   id: string
   email: string
+  /** Signed in with a default or temporary password: must choose their own first. */
+  mustChangePassword?: boolean
 }
 
 export interface Backend {
@@ -11,9 +13,14 @@ export interface Backend {
   auth: {
     user(): Promise<AuthUser | null>
     onChange(cb: () => void): () => void
-    /** cloud: emails a 6-digit code. local: signs in on this device at once. */
-    start(email: string): Promise<'code_sent' | 'signed_in'>
-    verify(email: string, code: string): Promise<void>
+    /** Signs in with a username (or email) and password. On-device mode doesn't check the password. */
+    signIn(login: string, password: string): Promise<void>
+    /** Sets the signed-in person's own password. */
+    changePassword(password: string): Promise<void>
+    /** Cloud: gives a teammate a login, or a new temporary password they must change. */
+    setPassword?(login: string, password: string): Promise<void>
+    /** On-device mode: use the app as another member on this device. */
+    switchTo?(email: string): Promise<void>
     signOut(): Promise<void>
   }
   files: {

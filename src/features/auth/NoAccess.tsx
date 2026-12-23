@@ -12,7 +12,7 @@ export default function NoAccess({ backend, disabled }: { backend: Backend; disa
       <p className="text-slate">
         {disabled
           ? 'An admin turned off your access to this company. Ask them to turn it back on.'
-          : 'This company is already set up. Ask an owner to invite this email address from Settings, then sign in again.'}
+          : 'This company is already set up. Ask an admin to add you in Settings → People and give you a password, then sign in again.'}
       </p>
       <Button
         variant="secondary"

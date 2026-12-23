@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router'
 import { useQueryClient } from '@tanstack/react-query'
+import { toast } from 'sonner'
 import { useAction } from '@/lib/api'
 import { useCompany } from '@/lib/session'
 import { Button } from '@/components/ui/button'
@@ -8,6 +9,8 @@ import { Input } from '@/components/ui/field'
 import { Avatar, Panel, Section, Segmented } from '@/components/ui/bits'
 import { useConfirm } from '@/components/ui/confirm'
 import { cn } from '@/lib/cn'
+import { loginName } from '@/lib/login'
+import { PasswordForm } from '@/features/auth/ChangePassword'
 import { swatches } from './shared'
 
 type Theme = 'light' | 'dark' | 'system'
@@ -32,7 +35,7 @@ export default function Me() {
 
   async function switchTo(email: string, name: string) {
     if (!(await confirm({ title: `Use the app as ${name}?`, body: 'Use this when your partner wants to approve, listen or add something on this device. Switch back from My profile when they’re done.', confirm: `Switch to ${name.split(' ')[0]}` }))) return
-    await backend.auth.start(email)
+    await backend.auth.switchTo?.(email)
     // reset (not clear) so everything on screen fetches again as the new person
     await qc.resetQueries()
     nav('/')
@@ -40,7 +43,7 @@ export default function Me() {
 
   return (
     <div className="flex flex-col gap-8">
-      <Section title="My profile" sub={[me.email, role && `Role: ${role.name}`].filter(Boolean).join(' · ')}>
+      <Section title="My profile" sub={[loginName(me.email), role && `Role: ${role.name}`].filter(Boolean).join(' · ')}>
         <Panel className="flex flex-col gap-4 p-5">
           <div className="flex items-center gap-4">
             <Avatar name={f.full_name || '?'} color={f.color} size={52} />
@@ -63,6 +66,14 @@ export default function Me() {
         </Panel>
       </Section>
 
+      {backend.mode === 'cloud' && (
+        <Section title="Password" sub="Change the password you sign in with.">
+          <Panel className="p-5">
+            <PasswordForm backend={backend} submitLabel="Change password" onDone={() => toast.success('Password changed')} />
+          </Panel>
+        </Section>
+      )}
+
       <Section title="Theme">
         <Segmented className="self-start" value={theme} onChange={(t) => { setTheme(t); applyTheme(t) }}
           options={[{ value: 'system', label: 'Same as phone' }, { value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }]} />
@@ -75,7 +86,7 @@ export default function Me() {
               {others.map((m) => (
                 <div key={m.id} className="flex items-center gap-3 px-4 py-3">
                   <Avatar name={m.full_name} color={m.color} size={32} />
-                  <span className="min-w-0 flex-1"><span className="block font-medium">{m.full_name}</span><span className="block truncate text-sm text-slate">{m.email}{m.status === 'invited' ? ' · not signed in yet' : ''}</span></span>
+                  <span className="min-w-0 flex-1"><span className="block font-medium">{m.full_name}</span><span className="block truncate text-sm text-slate">{loginName(m.email)}{m.status === 'invited' ? ' · not signed in yet' : ''}</span></span>
                   <Button size="sm" onClick={() => switchTo(m.email!, m.full_name)}>Switch to {m.full_name.split(' ')[0]}</Button>
                 </div>
               ))}
