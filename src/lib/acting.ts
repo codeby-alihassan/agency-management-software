@@ -16,6 +16,12 @@ export function setActingOwner(id: string) {
   subs.forEach((s) => s())
 }
 
+/** Signing out forgets the pick, so the next person is asked. */
+export function forgetActingOwner() {
+  localStorage.removeItem(KEY)
+  subs.forEach((s) => s())
+}
+
 const listen = (cb: () => void) => {
   subs.add(cb)
   addEventListener('storage', cb)

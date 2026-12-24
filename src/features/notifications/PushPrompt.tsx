@@ -70,7 +70,6 @@ export function PushAsk() {
       open={open}
       onOpenChange={(v) => (v ? setOpen(true) : close())}
       title="Turn on notifications?"
-      askOwner={false}
       footer={
         <div className="flex flex-col gap-2">
           <Button variant="primary" size="lg" block loading={busy} data-help="push.on" onClick={async () => { await turnOn(); close() }}>Turn on</Button>

@@ -350,7 +350,6 @@ function FilterSheet({ open, onClose, group, picked, status, values, update, onC
       open={open}
       onOpenChange={(v) => !v && onClose()}
       title="Filter entries"
-      askOwner={false}
       description="Changes show straight away. Tap a line to change it."
       footer={
         <div className="flex gap-2">

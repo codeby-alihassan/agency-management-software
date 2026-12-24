@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import { OwnerPicker } from '@/components/shared/OwnerPicker'
 import { useNavigate, useSearchParams } from 'react-router'
 import { ChevronDown, ChevronRight, Info } from 'lucide-react'
 import { toast } from 'sonner'
@@ -312,7 +311,6 @@ export default function DistributionWizard() {
                 </div>
 
                 {error && <p className="rounded-lg bg-khata-soft px-3 py-2 text-sm text-khata">{error}</p>}
-                <OwnerPicker />
                 <Button variant="primary" size="lg" block loading={busy} data-help="money.split.confirm" onClick={submit}>
                   {needsApproval ? 'Send for approval' : `Confirm split of ${money(net)}`}
                 </Button>

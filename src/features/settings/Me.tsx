@@ -13,6 +13,7 @@ import { useConfirm } from '@/components/ui/confirm'
 import { cn } from '@/lib/cn'
 import { loginName } from '@/lib/login'
 import { turnOffPush } from '@/lib/push'
+import { forgetActingOwner } from '@/lib/acting'
 import { PasswordForm } from '@/features/auth/ChangePassword'
 import { ActionRow, swatches } from './shared'
 
@@ -55,6 +56,7 @@ export default function Me() {
     if (!(await confirm({ title: 'Sign out?', confirm: 'Sign out' }))) return
     await turnOffPush(backend).catch(() => {})
     await backend.auth.signOut()
+    forgetActingOwner()
     await qc.resetQueries()
     nav('/')
   }

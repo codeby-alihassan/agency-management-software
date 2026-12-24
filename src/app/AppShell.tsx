@@ -3,7 +3,6 @@ import { Link, Outlet, ScrollRestoration, useLocation, useNavigate, useNavigatio
 import { AnimatePresence, animate, motion, useDragControls, useMotionValue, useTransform } from 'motion/react'
 import { Cloud, HardDrive, Mic, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, WifiOff } from 'lucide-react'
 import { toast } from 'sonner'
-import { useRegisterSW } from 'virtual:pwa-register/react'
 import { useQueryClient } from '@tanstack/react-query'
 import { cn } from '@/lib/cn'
 import { call, useApi } from '@/lib/api'
@@ -13,7 +12,9 @@ import type { Dashboard, Notification } from '@/lib/types'
 import { HelpHost } from '@/lib/help'
 import { Avatar } from '@/components/ui/bits'
 import { PushAsk, PushCard } from '@/features/notifications/PushPrompt'
-import { OwnerPicker } from '@/components/shared/OwnerPicker'
+import { useWho, WhoList, WhoScreen } from '@/components/shared/Who'
+import { useAutoUpdate } from '@/lib/update'
+import { Sheet } from '@/components/ui/sheet'
 import { quick } from './quick'
 import { QuickHost } from './QuickHost'
 import { CommandPalette } from './CommandPalette'
@@ -85,15 +86,6 @@ function sectionBadge(s: NavSection, b: Badges) {
   return sum || (dot ? -1 : 0)
 }
 
-function useSwUpdate() {
-  const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW({ immediate: true })
-  useEffect(() => {
-    if (needRefresh) {
-      toast('A new version of Betterflow is ready', { duration: Infinity, action: { label: 'Reload', onClick: () => updateServiceWorker(true) } })
-    }
-  }, [needRefresh, updateServiceWorker])
-}
-
 /** What the + at the top of each section's list adds. */
 function sectionAction(key: SectionKey, can: (p: string) => boolean): { label: string; help: string; run: () => void } | null {
   switch (key) {
@@ -108,7 +100,13 @@ function sectionAction(key: SectionKey, can: (p: string) => boolean): { label: s
 // ───────────────────────────── shell
 
 export function AppShell() {
-  const { me, can, backend } = useCompany()
+  useAutoUpdate()
+  return useWho().mustChoose ? <WhoScreen /> : <Shell />
+}
+
+function Shell() {
+  const { can, backend } = useCompany()
+  const who = useWho()
   const desktop = useDesktop()
   const online = useOnline()
   const loc = useLocation()
@@ -118,7 +116,6 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useLocalState('cos.sidebar.collapsed', false)
   const [params, setParams] = useSearchParams()
   const located = locate(loc)
-  useSwUpdate()
 
   const visible = useMemo(() => sections.map((s) => visibleSection(s, can)).filter((s) => s.groups.length), [can])
   const [shown, setShown] = useState<SectionKey>(located?.section.key ?? 'work')
@@ -206,8 +203,7 @@ export function AppShell() {
       footer={
         <>
           <PushCard />
-          <OwnerPicker label="Who is using the app?" className="mx-3 mb-2.5" />
-          <UserBar local={backend.mode === 'local'} onCollapse={desktop ? () => setCollapsed(true) : undefined} name={me.full_name} color={me.color} />
+          <UserBar local={backend.mode === 'local'} onCollapse={desktop ? () => setCollapsed(true) : undefined} name={who.name} color={who.color} />
         </>
       }
     />
@@ -275,7 +271,7 @@ const toneText: Record<NavSection['tone'], string> = {
 }
 
 function Rail({ visible, active, onPick, badges }: { visible: NavSection[]; active?: SectionKey; onPick: (k: SectionKey) => void; badges: Badges }) {
-  const { me } = useCompany()
+  const who = useWho()
   const inbox = visible.find((s) => s.key === 'inbox')
   const settings = visible.find((s) => s.key === 'settings')
   const main = mainSections.map((k) => visible.find((s) => s.key === k)).filter((s): s is NavSection => !!s)
@@ -296,7 +292,7 @@ function Rail({ visible, active, onPick, badges }: { visible: NavSection[]; acti
         <Search className="size-[21px]" />
       </RailAction>
       <div className="mt-auto pt-2">
-        {settings && btn(settings, <Avatar name={me.full_name} color={me.color} size={48} />)}
+        {settings && btn(settings, <Avatar name={who.name} color={who.color} size={48} />)}
       </div>
     </nav>
   )
@@ -437,16 +433,23 @@ function NavRow({ item, here, badge }: { item: NavItem; here: Located | null; ba
 }
 
 function UserBar({ name, color, local, onCollapse }: { name: string; color: string | null; local: boolean; onCollapse?: () => void }) {
+  const { choices, canChoose } = useWho()
+  const [choosing, setChoosing] = useState(false)
   return (
     <div className="flex shrink-0 items-center gap-2.5 border-t border-rule bg-rail/50 px-3 pt-2.5" style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}>
-      <Avatar name={name} color={color} size={32} />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-sm font-medium">{name}</div>
-        <div className="flex items-center gap-1 text-xs text-faint">
-          {local ? <HardDrive className="size-3" /> : <Cloud className="size-3" />}
-          {local ? 'On this device' : 'Synced'}
-        </div>
-      </div>
+      <button type="button" disabled={!canChoose} onClick={() => setChoosing(true)} data-help="common.owner" className="flex min-w-0 flex-1 items-center gap-2.5 rounded-lg text-left">
+        <Avatar name={name} color={color} size={32} />
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium">{name}</span>
+          <span className="flex items-center gap-1 text-xs text-faint">
+            {local ? <HardDrive className="size-3" /> : <Cloud className="size-3" />}
+            {local ? 'On this device' : 'Synced'}
+          </span>
+        </span>
+      </button>
+      <Sheet open={choosing} onOpenChange={setChoosing} title="Aap kaun hain?">
+        <WhoList choices={choices} onPick={() => setChoosing(false)} />
+      </Sheet>
       <Link to="/settings/me" onClick={drawer.close} aria-label="Settings" data-help="nav.settings" className="inline-flex size-9 items-center justify-center rounded-lg text-slate hover:bg-sheet hover:text-ink">
         <Settings className="size-[18px]" />
       </Link>
@@ -501,6 +504,7 @@ function MobileDrawer({ children }: { children: ReactNode }) {
       <motion.div aria-hidden className="fixed inset-0 z-40 bg-[rgb(13_19_34/0.5)]" style={{ opacity: overlay, pointerEvents: open ? 'auto' : 'none' }} onClick={drawer.close} />
       <motion.div
         role="dialog"
+        data-drawer
         aria-label="Menu"
         aria-modal={open || undefined}
         inert={!open || undefined}

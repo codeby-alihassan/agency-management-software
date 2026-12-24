@@ -233,7 +233,7 @@ export function RecorderPanel({ onDone, autoStart, onCancel }: { onDone: (r: Rec
   const transcript = edited ?? r.result?.transcript ?? ''
 
   return (
-    <div className="flex flex-col items-center gap-5 py-2">
+    <div data-busy={r.state !== 'idle' && r.state !== 'error' ? '' : undefined} className="flex flex-col items-center gap-5 py-2">
       {!live && !r.result && (
         <label className="flex items-center gap-2 text-sm text-slate">
           I'll speak in
