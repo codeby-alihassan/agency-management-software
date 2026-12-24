@@ -30,6 +30,12 @@ export interface Backend {
   }
   /** Calls back with the entity name whenever someone in the company changes something. */
   subscribe(companyId: string, cb: (entity: string) => void): () => void
+  /** Phone notifications; only the online version has them. */
+  push?: {
+    /** Makes sure the server is ready and returns its public key. */
+    init(): Promise<string>
+    test(endpoint?: string): Promise<void>
+  }
   /** Optional server features (transcription, summaries). */
   ai?: {
     transcribe(path: string, lang?: string): Promise<{ text: string; lang?: string }>

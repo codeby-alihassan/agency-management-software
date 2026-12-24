@@ -479,7 +479,8 @@
   "functions": {
     "transcribe": { "verify_jwt": false },
     "summarize": { "verify_jwt": false },
-    "logins": { "verify_jwt": false }
+    "logins": { "verify_jwt": false },
+    "push": { "verify_jwt": false }
   },
 
   "analytics": {

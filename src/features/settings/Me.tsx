@@ -12,6 +12,7 @@ import { Sheet } from '@/components/ui/sheet'
 import { useConfirm } from '@/components/ui/confirm'
 import { cn } from '@/lib/cn'
 import { loginName } from '@/lib/login'
+import { turnOffPush } from '@/lib/push'
 import { PasswordForm } from '@/features/auth/ChangePassword'
 import { ActionRow, swatches } from './shared'
 
@@ -52,6 +53,7 @@ export default function Me() {
 
   async function signOut() {
     if (!(await confirm({ title: 'Sign out?', confirm: 'Sign out' }))) return
+    await turnOffPush(backend).catch(() => {})
     await backend.auth.signOut()
     await qc.resetQueries()
     nav('/')

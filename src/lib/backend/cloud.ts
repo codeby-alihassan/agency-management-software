@@ -98,6 +98,18 @@ export function createCloudBackend(url: string, key: string): Backend {
         sb.removeChannel(ch)
       }
     },
+    push: {
+      async init() {
+        const { data, error } = await sb.functions.invoke('push', { body: { action: 'init' } })
+        if (error || !data?.key) throw new AppError(await functionError(error, "Notifications aren't available right now"), 'push')
+        return String(data.key)
+      },
+      async test(endpoint) {
+        const { data, error } = await sb.functions.invoke('push', { body: { action: 'test', endpoint } })
+        if (error) throw new AppError(await functionError(error, "Couldn't send the test"), 'push')
+        if (!data?.ok) throw new AppError("The test didn't go through. Turn notifications off and on again.", 'push')
+      },
+    },
     ai: {
       async transcribe(path, lang) {
         const { data, error } = await sb.functions.invoke('transcribe', { body: { path, lang } })
