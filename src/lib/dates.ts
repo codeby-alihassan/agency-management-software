@@ -38,6 +38,18 @@ export function ago(v: string | Date | null | undefined) {
   return formatDistanceToNowStrict(x, { addSuffix: true })
 }
 
+/** Short Roman Urdu time for notifications: "abhi", "10 min pehle", "kal", "12 Dec". */
+export function pehle(v: string) {
+  const x = d(v)
+  const mins = Math.floor((Date.now() - x.getTime()) / 60000)
+  if (mins < 1) return 'abhi'
+  if (mins < 60) return `${mins} min pehle`
+  const days = differenceInCalendarDays(new Date(), x)
+  if (days <= 0) return `${Math.floor(mins / 60)} ghante pehle`
+  if (days === 1) return 'kal'
+  return days < 7 ? `${days} din pehle` : x.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+}
+
 export function dueLabel(v: string | null | undefined) {
   if (!v) return ''
   const diff = differenceInCalendarDays(d(v), new Date())

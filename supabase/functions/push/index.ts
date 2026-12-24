@@ -6,7 +6,7 @@
 //   { action: "init" }             makes the keys on first use, returns the public key
 //   { action: "test", endpoint? }  sends a test to the caller's own devices
 import { admin, HttpError, json, serve, signedIn } from '../_shared/http.ts'
-import { compose, type Item, type Payload } from './message.ts'
+import { compose, personal, type Item, type Payload } from './message.ts'
 import { b64u, newVapidKeys, send, type Subscription, type Vapid } from './webpush.ts'
 
 const APP_URL = Deno.env.get('APP_URL') ?? 'https://agency-management-software.vercel.app'
@@ -54,6 +54,11 @@ async function deliver(jobs: { subs: Subscription[]; payload: Payload }[], v: Va
   return { ok: out.ok.size, gone: out.gone.size, failed: out.failed.size }
 }
 
+function forOne(n: { title: string; body?: string | null; link: string; tag: string }): Payload {
+  const { title, body, icon } = personal(n)
+  return { title: title.slice(0, 120), body: body.slice(0, 400), link: n.link, tag: n.tag, icon }
+}
+
 async function sameSecret(a: string, b: string) {
   const hash = async (s: string) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))
   const [x, y] = await Promise.all([hash(a), hash(b)])
@@ -83,7 +88,7 @@ serve(async (req) => {
     const jobs = d.recipients.map((r) => ({
       subs: r.subscriptions,
       payload: r.notification
-        ? { title: r.notification.title.slice(0, 120), body: (r.notification.body ?? '').slice(0, 400), link: r.notification.link, tag: r.notification.tag }
+        ? forOne(r.notification)
         : compose(r.item!, r.more ?? 0, d.currency ?? 'PKR', d.number_format, r.own),
     }))
     return json(await deliver(jobs, vapid(cfg)))
@@ -103,7 +108,7 @@ serve(async (req) => {
       endpoint: typeof body.endpoint === 'string' ? body.endpoint : '',
     })
     if (!subs.length) throw new HttpError(400, 'Turn on notifications on this device first')
-    const payload = { title: 'Notifications are working', body: 'This is how changes in the company will show up.', link: '/settings/notifications', tag: 'test' }
+    const payload = { title: '🎉 Notifications chal rahi hain', body: 'Company mein har kaam ki khabar isi tarah aayegi.', link: '/settings/notifications', tag: 'test', icon: 'bell' as const }
     return json(await deliver([{ subs, payload }], vapid(cfg)))
   }
 

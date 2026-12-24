@@ -89,7 +89,7 @@ function useSwUpdate() {
   const { needRefresh: [needRefresh], updateServiceWorker } = useRegisterSW({ immediate: true })
   useEffect(() => {
     if (needRefresh) {
-      toast('A new version of Company OS is ready', { duration: Infinity, action: { label: 'Reload', onClick: () => updateServiceWorker(true) } })
+      toast('A new version of Betterflow is ready', { duration: Infinity, action: { label: 'Reload', onClick: () => updateServiceWorker(true) } })
     }
   }, [needRefresh, updateServiceWorker])
 }

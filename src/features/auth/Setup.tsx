@@ -95,7 +95,7 @@ export default function Setup({ backend }: { backend: Backend }) {
     <div className="mx-auto flex min-h-dvh w-full max-w-xl flex-col px-5 pt-8 pb-6 md:pt-14">
       <div className="mb-8 flex items-center gap-3">
         <Logo size={30} />
-        <span className="font-semibold tracking-tight">Set up Company OS</span>
+        <span className="font-semibold tracking-tight">Set up Betterflow</span>
       </div>
 
       <ol className="mb-6 flex gap-1.5" aria-label="Setup progress">

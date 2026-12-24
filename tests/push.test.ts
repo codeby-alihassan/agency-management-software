@@ -4,7 +4,7 @@ import { join } from 'node:path'
 import type { PGlite } from '@electric-sql/pglite'
 import { asUser, freshDb, rpc } from './db'
 import { b64u, encrypt, newVapidKeys, unb64u, vapidHeader } from '../supabase/functions/push/webpush'
-import { compose } from '../supabase/functions/push/message'
+import { compose, personal } from '../supabase/functions/push/message'
 
 describe('web push encryption', () => {
   it('matches the example in RFC 8291', async () => {
@@ -41,11 +41,15 @@ describe('notification text', () => {
   const base = { action: 'create', actor_name: 'Ali', link: '/x', tag: 't' }
   it('says who did what, and how much', () => {
     expect(compose({ ...base, entity_type: 'transactions', kind: 'expense', title: 'Hosting', amount: 25000000 }, 0, 'PKR', 'lakh')).toMatchObject({
-      title: 'Ali added an expense', body: 'Hosting · Rs 2,50,000',
+      title: '💸 Naya kharcha: Rs 2,50,000', body: 'Hosting\nAli ne add kiya', icon: 'out',
     })
     expect(compose({ ...base, action: 'update', entity_type: 'tasks', title: 'Logo', from_status: 'todo', status: 'done' }, 2, 'PKR')).toMatchObject({
-      title: 'Ali finished a task', body: 'Logo\nand 2 more changes',
+      title: '✅ Task mukammal', body: 'Logo\nAli ne mukammal kiya\n+2 aur tabdeeliyan',
     })
+  })
+  it('puts messages for one person in Roman Urdu', () => {
+    expect(personal({ title: 'Ali gave you a task', body: 'Logo' })).toEqual({ title: '📝 Aap ke liye naya task', body: 'Logo\nAli ne diya', icon: 'task' })
+    expect(personal({ title: 'Something else', body: null })).toEqual({ title: 'Something else', body: '', icon: 'bell' })
   })
 })
 
@@ -90,7 +94,7 @@ describe('who gets a notification', () => {
     await rpc(db, 'save_client', { name: 'Solo' })
     const solo = await rpc(db, 'push_deliveries', (await calls())[0])
     expect(solo.recipients).toHaveLength(1)
-    expect(compose(solo.recipients[0].item, 0, 'PKR', null, solo.recipients[0].own).title).toBe('Ali added a client')
+    expect(compose(solo.recipients[0].item, 0, 'PKR', null, solo.recipients[0].own).body).toContain('Ali ne add kiya')
     // the owners share this sign-in: whoever was picked is named
     const bilal = (await rpc(db, 'session')).owners.find((o: any) => o.name === 'Bilal')
     const pick = (id: string) => db.query(`select set_config('request.headers', $1, false)`, [JSON.stringify({ 'x-acting-owner': id })])
@@ -123,7 +127,7 @@ describe('who gets a notification', () => {
     const d = await rpc(db, 'push_deliveries', hook)
     expect(d.recipients).toHaveLength(1)
     expect(d.recipients[0].subscriptions.map((s: any) => s.endpoint)).toEqual([sub('bilal').endpoint])
-    expect(compose(d.recipients[0].item, d.recipients[0].more, d.currency)).toMatchObject({ title: 'Ali added a client', body: 'Ahmed Traders' })
+    expect(compose(d.recipients[0].item, d.recipients[0].more, d.currency)).toMatchObject({ title: '👤 Naya client', body: 'Ahmed Traders\nAli ne add kiya' })
   })
 
   it('respects the sections someone turned off', async () => {

@@ -199,11 +199,19 @@
 
 /* sonner */
 [data-sonner-toaster] {
-  --normal-bg: var(--ink);
-  --normal-text: var(--on-ink);
-  --normal-border: transparent;
-  --border-radius: 10px;
+  --normal-bg: color-mix(in srgb, var(--sheet) 82%, transparent);
+  --normal-text: var(--ink);
+  --normal-border: color-mix(in srgb, var(--rule-strong) 50%, transparent);
+  --border-radius: 22px;
   font-family: var(--font-sans);
+}
+/* like a phone's own banner: rounded, see-through, floating */
+[data-sonner-toast][data-styled='true'] {
+  padding: 14px 18px;
+  font-size: 15px;
+  -webkit-backdrop-filter: blur(24px) saturate(1.8);
+  backdrop-filter: blur(24px) saturate(1.8);
+  box-shadow: 0 12px 40px -8px rgb(13 19 34 / 0.28);
 }
 
 /* Long-press help (src/lib/help.tsx). Options with help don't select text or open the phone's

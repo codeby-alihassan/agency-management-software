@@ -13,15 +13,15 @@ export default defineConfig({
       injectRegister: false,
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Company OS',
-        short_name: 'Company OS',
+        name: 'Betterflow',
+        short_name: 'Betterflow',
         description: 'Money, projects, ideas and plans for the people who run the company.',
         start_url: '/',
         scope: '/',
         display: 'standalone',
         orientation: 'any',
         background_color: '#F5F6F8',
-        theme_color: '#131A2B',
+        theme_color: '#0F1B2D',
         categories: ['business', 'finance', 'productivity'],
         icons: [
           { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

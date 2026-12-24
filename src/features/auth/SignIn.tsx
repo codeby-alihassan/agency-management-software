@@ -35,10 +35,10 @@ export default function SignIn({ backend }: { backend: Backend }) {
 
   return (
     <div className="flex min-h-dvh flex-col md:flex-row">
-      <aside className="relative flex flex-col justify-between overflow-hidden bg-[#131A2B] px-6 pt-10 pb-8 text-white dark:bg-[#151C2E] md:w-[44%] md:px-12 md:py-14">
+      <aside className="relative flex flex-col justify-between overflow-hidden bg-[#0F1B2D] px-6 pt-10 pb-8 text-white dark:bg-[#151C2E] md:w-[44%] md:px-12 md:py-14">
         <div className="flex items-center gap-3">
           <Logo size={34} />
-          <span className="text-lg font-semibold tracking-tight">Company OS</span>
+          <span className="text-xl font-bold tracking-tight">better<span className="text-[#17B890]">flow</span></span>
         </div>
         <div className="mt-10 md:mt-0">
           <p className="max-w-sm text-2xl leading-snug font-medium tracking-tight md:text-3xl">
@@ -47,7 +47,7 @@ export default function SignIn({ backend }: { backend: Backend }) {
           <p className="mt-4 max-w-sm text-base opacity-70">Money, projects, ideas and plans for the people who run the company.</p>
         </div>
         {/* ledger rules: the brand's one decorative device */}
-        <div className="pointer-events-none absolute inset-y-0 left-[18%] w-px bg-[#B0243A] opacity-60 md:left-[9%]" aria-hidden />
+        <div className="pointer-events-none absolute inset-y-0 left-[18%] hidden w-px bg-[#17B890] opacity-50 md:left-[9%] md:block" aria-hidden />
       </aside>
       <main className="flex flex-1 items-center justify-center px-6 py-10">
         <motion.div initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-sm">

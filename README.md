@@ -1,4 +1,4 @@
-# Company OS
+# Betterflow
 
 The internal app for running the agency: money in and out, who owns what share,
 profit splits the owners approve by hand, ideas recorded by voice, projects, tasks,

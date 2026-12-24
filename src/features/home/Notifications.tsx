@@ -3,14 +3,32 @@ import { Link, useNavigate, useSearchParams } from 'react-router'
 import { Bell, CheckCheck } from 'lucide-react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { call, useApi, useAction } from '@/lib/api'
-import { ago } from '@/lib/dates'
+import { pehle } from '@/lib/dates'
 import { money } from '@/lib/money'
 import type { Activity, Notification } from '@/lib/types'
 import { Page, PageHeader } from '@/components/ui/page'
 import { Button } from '@/components/ui/button'
-import { Avatar, Empty, Panel, RowsSkeleton } from '@/components/ui/bits'
+import { Empty, RowsSkeleton } from '@/components/ui/bits'
 import { cn } from '@/lib/cn'
-import { activityText } from './shared'
+import { describe, personal, type Icon } from '../../../supabase/functions/push/message'
+
+/** One change, drawn like a phone notification: picture, bold headline, what it is about, when. */
+function Card({ icon, title, lines, at, unread }: { icon: Icon; title: string; lines: string[]; at: string; unread?: boolean }) {
+  return (
+    <>
+      <img src={`/notify/${icon}.png`} alt="" width={42} height={42} className="shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline gap-2">
+          <span className="min-w-0 flex-1 font-semibold">{title}</span>
+          <span className="shrink-0 text-xs text-faint">{pehle(at)}</span>
+        </span>
+        {lines.map((l, i) => <span key={i} dir="auto" className="line-clamp-2 block text-sm text-slate">{l}</span>)}
+      </span>
+      {unread && <span className="mt-1.5 size-2.5 shrink-0 rounded-full bg-indigo" aria-label="Unread" />}
+    </>
+  )
+}
+const card = 'flex w-full items-start gap-3 rounded-[22px] bg-sheet px-3.5 py-3 text-left shadow-(--shadow) transition-transform active:scale-[0.98]'
 
 /**
  * Two pages at one address: /notifications is what is meant for you, ?tab=activity is everything
@@ -54,20 +72,16 @@ function Mine() {
           </Button>
         </div>
       )}
-      <Panel className="ledger overflow-hidden">
-        {items.map((n) => (
-          <button key={n.id} type="button" onClick={() => open(n)} data-help="inbox.notification"
-            className={cn('flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-sunk/60', !n.read_at && 'bg-indigo-soft/40')}>
-            <Avatar name={n.actor_name ?? '?'} color={n.actor_color} size={34} />
-            <span className="min-w-0 flex-1">
-              <span className={cn('block', !n.read_at && 'font-semibold')}>{n.title}</span>
-              {n.body && <span dir="auto" className="line-clamp-2 block text-sm text-slate">{n.body}</span>}
-              <span className="block text-xs text-faint">{ago(n.created_at)}</span>
-            </span>
-            {!n.read_at && <span className="mt-2 size-2 shrink-0 rounded-full bg-indigo" aria-label="Unread" />}
-          </button>
-        ))}
-      </Panel>
+      <div className="flex flex-col gap-2">
+        {items.map((n) => {
+          const p = personal(n)
+          return (
+            <button key={n.id} type="button" onClick={() => open(n)} data-help="inbox.notification" className={cn(card, n.read_at && 'opacity-75')}>
+              <Card icon={p.icon} title={p.title} lines={p.body.split('\n').filter(Boolean)} at={n.created_at} unread={!n.read_at} />
+            </button>
+          )
+        })}
+      </div>
     </div>
   )
 }
@@ -85,21 +99,16 @@ function AllActivity() {
   if (!items.length) return <Empty title="Nothing has happened yet">Every entry, idea, task and decision shows up here, with who did it.</Empty>
   return (
     <div className="flex flex-col gap-4">
-      <Panel className="ledger overflow-hidden">
-        {items.map((a) => (
-          <Link key={a.id} to={a.link || '#'} data-help="inbox.activity" className="flex items-start gap-3 px-4 py-3 hover:bg-sunk/60">
-            <Avatar name={a.actor_name ?? '?'} color={a.actor_color} size={32} />
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm text-slate">{activityText(a)}</span>
-              {a.title && <span dir="auto" className="block truncate font-medium">{a.title}</span>}
-            </span>
-            <span className="shrink-0 text-right">
-              {a.amount != null && <span className="num block text-sm font-medium">{money(a.amount)}</span>}
-              <span className="block text-xs text-faint">{ago(a.at)}</span>
-            </span>
-          </Link>
-        ))}
-      </Panel>
+      <div className="flex flex-col gap-2">
+        {items.map((a) => {
+          const d = describe(a)
+          return (
+            <Link key={a.id} to={a.link || '#'} data-help="inbox.activity" className={card}>
+              <Card icon={d.icon} title={a.amount == null ? d.head : `${d.head}: ${money(a.amount)}`} lines={[a.title ?? '', d.by].filter(Boolean)} at={a.at} />
+            </Link>
+          )
+        })}
+      </div>
       {q.hasNextPage && <Button block loading={q.isFetchingNextPage} onClick={() => q.fetchNextPage()} data-help="inbox.show_older">Show older</Button>}
     </div>
   )

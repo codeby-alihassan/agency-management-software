@@ -1,9 +1,9 @@
-// Draws the app icon (a ledger page: ink ground, khata-red margin rule, three
-// ruled entries) as PNGs, with no image libraries. Run: node scripts/icons.mjs
+// Draws the Betterflow icon (navy tile, three slanted bars) and the one-colour
+// badge for the phone's status bar as PNGs, with no image libraries. Run: node scripts/icons.mjs
 import { writeFileSync } from 'node:fs'
 import { deflateSync } from 'node:zlib'
 
-const INK = [19, 26, 43], RED = [176, 36, 58], PAPER = [245, 246, 248], GREEN = [23, 119, 90]
+const NAVY = [15, 27, 45], WHITE = [255, 255, 255], GREEN = [23, 184, 144], BLUE = [91, 140, 255]
 
 function crc32(buf) {
   let c, crc = 0xffffffff
@@ -33,17 +33,14 @@ function png(size, rgba) {
 }
 
 // shapes in a 0..1 unit square; later shapes paint over earlier ones
-function shapes(maskable) {
-  const s = maskable ? 0.72 : 1 // content scale
+// kind: 'tile' (rounded), 'full' (edge to edge, the phone cuts the shape) or 'badge' (bars only)
+function shapes(kind) {
+  const s = kind === 'full' ? 0.78 : 1 // content scale
   const o = (1 - s) / 2
   const R = (x, y, w, h, r, col) => ({ x: o + x * s, y: o + y * s, w: w * s, h: h * s, r: r * s, col })
-  const list = []
-  list.push(maskable ? { x: 0, y: 0, w: 1, h: 1, r: 0, col: INK } : { x: 0, y: 0, w: 1, h: 1, r: 0.22, col: INK })
-  list.push(R(0.30, 0.18, 0.045, 0.64, 0.02, RED))
-  list.push(R(0.40, 0.30, 0.36, 0.06, 0.03, PAPER))
-  list.push(R(0.40, 0.47, 0.26, 0.06, 0.03, PAPER))
-  list.push(R(0.40, 0.64, 0.31, 0.06, 0.03, GREEN))
-  return list
+  const bars = (a, b, c) => [R(0.352, 0.195, 0.496, 0.16, 0.08, a), R(0.252, 0.42, 0.496, 0.16, 0.08, b), R(0.152, 0.645, 0.496, 0.16, 0.08, c)]
+  if (kind === 'badge') return bars(WHITE, WHITE, WHITE)
+  return [{ x: 0, y: 0, w: 1, h: 1, r: kind === 'full' ? 0 : 0.23, col: NAVY }, ...bars(WHITE, GREEN, BLUE)]
 }
 function inside(px, py, sh) {
   const { x, y, w, h, r } = sh
@@ -51,8 +48,8 @@ function inside(px, py, sh) {
   const cx = Math.min(Math.max(px, x + r), x + w - r), cy = Math.min(Math.max(py, y + r), y + h - r)
   return (px - cx) ** 2 + (py - cy) ** 2 <= r * r + 1e-12
 }
-function render(size, maskable) {
-  const buf = Buffer.alloc(size * size * 4), list = shapes(maskable), ss = 4
+function render(size, kind) {
+  const buf = Buffer.alloc(size * size * 4), list = shapes(kind), ss = 4
   for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
     let r = 0, g = 0, b = 0, a = 0
     for (let sy = 0; sy < ss; sy++) for (let sx = 0; sx < ss; sx++) {
@@ -70,10 +67,11 @@ function render(size, maskable) {
   }
   return png(size, buf)
 }
-writeFileSync('public/icon-192.png', render(192, false))
-writeFileSync('public/icon-512.png', render(512, false))
-writeFileSync('public/icon-maskable-512.png', render(512, true))
-writeFileSync('public/apple-touch-icon.png', render(180, true))
-const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#131A2B"/><rect x="30" y="18" width="4.5" height="64" rx="2" fill="#B0243A"/><rect x="40" y="30" width="36" height="6" rx="3" fill="#F5F6F8"/><rect x="40" y="47" width="26" height="6" rx="3" fill="#F5F6F8"/><rect x="40" y="64" width="31" height="6" rx="3" fill="#17775A"/></svg>`
+writeFileSync('public/icon-192.png', render(192, 'tile'))
+writeFileSync('public/icon-512.png', render(512, 'tile'))
+writeFileSync('public/icon-maskable-512.png', render(512, 'full'))
+writeFileSync('public/apple-touch-icon.png', render(180, 'full'))
+writeFileSync('public/badge-96.png', render(96, 'badge'))
+const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="23" fill="#0F1B2D"/><rect x="35.2" y="19.5" width="49.6" height="16" rx="8" fill="#FFFFFF"/><rect x="25.2" y="42" width="49.6" height="16" rx="8" fill="#17B890"/><rect x="15.2" y="64.5" width="49.6" height="16" rx="8" fill="#5B8CFF"/></svg>`
 writeFileSync('public/favicon.svg', svg)
 console.log('icons written')

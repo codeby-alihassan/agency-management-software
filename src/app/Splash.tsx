@@ -5,11 +5,10 @@ import { cloudConfigured } from '@/lib/backend'
 export function Logo({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden>
-      <rect width="100" height="100" rx="22" fill="var(--ink)" />
-      <rect x="30" y="18" width="4.5" height="64" rx="2" fill="#B0243A" />
-      <rect x="40" y="30" width="36" height="6" rx="3" fill="var(--paper)" />
-      <rect x="40" y="47" width="26" height="6" rx="3" fill="var(--paper)" />
-      <rect x="40" y="64" width="31" height="6" rx="3" fill="#17775A" />
+      <rect width="100" height="100" rx="23" fill="#0F1B2D" />
+      <rect x="35.2" y="19.5" width="49.6" height="16" rx="8" fill="#FFFFFF" />
+      <rect x="25.2" y="42" width="49.6" height="16" rx="8" fill="#17B890" />
+      <rect x="15.2" y="64.5" width="49.6" height="16" rx="8" fill="#5B8CFF" />
     </svg>
   )
 }
@@ -39,7 +38,7 @@ export function Fatal({ error, retry }: { error: Error | null; retry?: () => voi
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 px-6">
       <Logo size={36} />
-      <h1 className="text-xl font-semibold">Company OS couldn't start</h1>
+      <h1 className="text-xl font-semibold">Betterflow couldn't start</h1>
       <p className="text-slate">{error?.message ?? 'Something went wrong while loading.'}</p>
       <p className="text-sm text-faint">If you're in a private window, on-device storage may be blocked. Try a normal window, or check your connection.</p>
       <div className="flex gap-2">

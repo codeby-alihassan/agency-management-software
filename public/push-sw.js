@@ -8,12 +8,18 @@ self.addEventListener('push', (event) => {
     // not ours: still show something, browsers require it
   }
   event.waitUntil(
-    self.registration.showNotification(d.title || 'Company OS', {
+    self.registration.showNotification(d.title || 'Betterflow', {
       body: d.body || '',
       tag: d.tag || undefined,
       renotify: !!d.tag,
-      icon: '/icon-192.png',
-      badge: '/icon-192.png',
+      icon: /^[a-z]+$/.test(d.icon || '') ? `/notify/${d.icon}.png` : '/icon-192.png',
+      badge: '/badge-96.png',
+      vibrate: [180, 80, 180],
+      timestamp: Date.now(),
+      actions: [
+        { action: 'open', title: 'Dekhein' },
+        { action: 'close', title: 'Theek hai' },
+      ],
       data: { link: d.link || '/notifications' },
     }),
   )
@@ -21,6 +27,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
+  if (event.action === 'close') return
   // only ever open pages of this app
   let url = new URL(event.notification.data?.link || '/notifications', self.location.origin)
   if (url.origin !== self.location.origin) url = new URL('/notifications', self.location.origin)

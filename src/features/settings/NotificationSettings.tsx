@@ -20,8 +20,8 @@ const about: Record<PushState, { title: string; text: string }> = {
   loading: { title: 'Checking this device…', text: '' },
   on: { title: 'On for this device', text: 'You hear about changes even when the app is closed.' },
   off: { title: 'Off for this device', text: 'Turn them on to hear about changes even when the app is closed.' },
-  blocked: { title: 'Blocked on this device', text: 'Notifications for this app are blocked. Open your browser or phone settings, allow notifications for Company OS, then reopen the app.' },
-  install: { title: 'Add the app to your Home Screen first', text: 'On iPhone, open this page in Safari, tap Share, then “Add to Home Screen”. Open Company OS from the new icon and come back here to turn notifications on.' },
+  blocked: { title: 'Blocked on this device', text: 'Notifications for this app are blocked. Open your browser or phone settings, allow notifications for Betterflow, then reopen the app.' },
+  install: { title: 'Add the app to your Home Screen first', text: 'On iPhone, open this page in Safari, tap Share, then “Add to Home Screen”. Open Betterflow from the new icon and come back here to turn notifications on.' },
   unsupported: { title: 'Not available in this browser', text: 'Open the app in Chrome, Edge, Firefox or Safari to get notifications. New things still show up in the Inbox.' },
 }
 
