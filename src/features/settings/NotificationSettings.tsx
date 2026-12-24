@@ -101,6 +101,17 @@ function CloudSettings() {
                 hint="When this is off, you only hear about things meant for you, like a task given to you or a reply."
               />
             </div>
+            {prefs.everything && (
+              <div className="border-t border-rule pt-3" data-help="push.own">
+                <Switch
+                  checked={prefs.own}
+                  disabled={save.isPending}
+                  onChange={(own) => save.mutate({ own })}
+                  label="My own changes too"
+                  hint="Get a notification for what you do yourself, not only for what others do."
+                />
+              </div>
+            )}
             {prefs.everything && sections.map((s) => (
               <div key={s.key} className="border-t border-rule pt-3" data-help={`push.section.${s.key}`}>
                 <Switch

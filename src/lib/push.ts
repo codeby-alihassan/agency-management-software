@@ -16,6 +16,8 @@ export interface PushDevice {
 }
 export interface PushPrefs {
   everything: boolean
+  /** Also for changes this person makes themselves. */
+  own: boolean
   sections: string[]
   ready: boolean
   devices: PushDevice[]

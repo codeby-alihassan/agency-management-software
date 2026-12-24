@@ -3,9 +3,10 @@ import { Drawer } from 'vaul'
 import { X } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { useDesktop } from '@/lib/hooks'
+import { OwnerPicker } from '@/components/shared/OwnerPicker'
 
 /** Bottom sheet on phones, side panel on larger screens. */
-export function Sheet({ open, onOpenChange, title, description, children, footer, wide, dismissible = true }: {
+export function Sheet({ open, onOpenChange, title, description, children, footer, wide, dismissible = true, askOwner = true }: {
   open: boolean
   onOpenChange: (v: boolean) => void
   title: ReactNode
@@ -14,6 +15,8 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
   footer?: ReactNode
   wide?: boolean
   dismissible?: boolean
+  /** Sheets with a footer save something, so they ask which owner is doing it. */
+  askOwner?: boolean
 }) {
   const desktop = useDesktop()
   return (
@@ -42,7 +45,7 @@ export function Sheet({ open, onOpenChange, title, description, children, footer
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-5" data-vaul-no-drag={desktop ? '' : undefined}>
             {children}
           </div>
-          {footer && <div className="safe-bottom border-t border-rule bg-paper px-5 py-3">{footer}</div>}
+          {footer && <div className="safe-bottom border-t border-rule bg-paper px-5 py-3">{askOwner && <OwnerPicker className="mb-3" />}{footer}</div>}
         </Drawer.Content>
       </Drawer.Portal>
     </Drawer.Root>

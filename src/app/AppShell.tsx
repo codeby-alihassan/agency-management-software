@@ -13,6 +13,7 @@ import type { Dashboard, Notification } from '@/lib/types'
 import { HelpHost } from '@/lib/help'
 import { Avatar } from '@/components/ui/bits'
 import { PushAsk, PushCard } from '@/features/notifications/PushPrompt'
+import { OwnerPicker } from '@/components/shared/OwnerPicker'
 import { quick } from './quick'
 import { QuickHost } from './QuickHost'
 import { CommandPalette } from './CommandPalette'
@@ -205,6 +206,7 @@ export function AppShell() {
       footer={
         <>
           <PushCard />
+          <OwnerPicker label="Who is using the app?" className="mx-3 mb-2.5" />
           <UserBar local={backend.mode === 'local'} onCollapse={desktop ? () => setCollapsed(true) : undefined} name={me.full_name} color={me.color} />
         </>
       }

@@ -67,6 +67,7 @@ interface Deliveries {
     subscriptions: Subscription[]
     item?: Item
     more?: number
+    own?: boolean
     notification?: { title: string; body?: string | null; link: string; tag: string }
   }[]
 }
@@ -83,7 +84,7 @@ serve(async (req) => {
       subs: r.subscriptions,
       payload: r.notification
         ? { title: r.notification.title.slice(0, 120), body: (r.notification.body ?? '').slice(0, 400), link: r.notification.link, tag: r.notification.tag }
-        : compose(r.item!, r.more ?? 0, d.currency ?? 'PKR', d.number_format),
+        : compose(r.item!, r.more ?? 0, d.currency ?? 'PKR', d.number_format, r.own),
     }))
     return json(await deliver(jobs, vapid(cfg)))
   }

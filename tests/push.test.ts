@@ -61,7 +61,7 @@ describe('who gets a notification', () => {
       create function net.http_post(url text, body jsonb, headers jsonb, timeout_milliseconds int) returns bigint
       language sql as $$ insert into net.calls values (body) returning 1::bigint $$;`)
     const dir = join(import.meta.dirname, '../supabase/migrations')
-    await db.exec(readFileSync(join(dir, readdirSync(dir).find((f) => f.endsWith('_push_supabase_only.sql'))!), 'utf8'))
+    for (const f of readdirSync(dir).filter((f) => /_push_.*supabase_only\.sql$/.test(f)).sort()) await db.exec(readFileSync(join(dir, f), 'utf8'))
   })
   afterAll(() => db?.close())
 
@@ -71,7 +71,7 @@ describe('who gets a notification', () => {
     return r.rows.map((x) => x.body)
   }
 
-  it('tells the partner about a change, not the person who made it', async () => {
+  it('tells the partner about a change, and the person who made it only if they want that', async () => {
     await asUser(db, a, 'ali@example.com')
     await rpc(db, 'setup_company', {
       company: { name: 'Example Labs', base_currency: 'PKR' },
@@ -84,6 +84,33 @@ describe('who gets a notification', () => {
     })
     await rpc(db, 'push_config_init', { vapid_public: 'k', vapid_private_jwk: {}, hook_secret: 's'.repeat(40), function_url: 'https://x.test/push', subject: 'https://x.test' })
     await rpc(db, 'push_subscribe', sub('ali'))
+    await calls()
+
+    // alone in the company: their own changes still reach their phone
+    await rpc(db, 'save_client', { name: 'Solo' })
+    const solo = await rpc(db, 'push_deliveries', (await calls())[0])
+    expect(solo.recipients).toHaveLength(1)
+    expect(compose(solo.recipients[0].item, 0, 'PKR', null, solo.recipients[0].own).title).toBe('Ali added a client')
+    // the owners share this sign-in: whoever was picked is named
+    const bilal = (await rpc(db, 'session')).owners.find((o: any) => o.name === 'Bilal')
+    const pick = (id: string) => db.query(`select set_config('request.headers', $1, false)`, [JSON.stringify({ 'x-acting-owner': id })])
+    await db.query('update app.owners set member_id = null where id = $1', [bilal.id])
+    await calls()
+    await pick(bilal.id)
+    await rpc(db, 'save_client', { name: 'By Bilal' })
+    const his = await rpc(db, 'push_deliveries', (await calls())[0])
+    expect(his.recipients[0].item.actor_name).toBe('Bilal')
+    expect((await rpc(db, 'activity'))[0]).toMatchObject({ title: 'By Bilal', actor_name: 'Bilal' })
+    expect((await rpc(db, 'list_audit'))[0].actor_name).toBe('Bilal')
+    await pick('not-an-id')
+    await rpc(db, 'save_client', { name: 'By default' })
+    await calls()
+    expect((await rpc(db, 'activity'))[0].actor_name).toBe('Ali')
+    const account = (await rpc(db, 'session')).accounts[0]
+    await db.query('update app.money_accounts set name = $1 where id = $2', ['Main cash', account.id])
+    const acc = await rpc(db, 'push_deliveries', (await calls())[0])
+    expect(acc.recipients[0].item).toMatchObject({ entity_type: 'money_accounts', title: 'Main cash', link: '/settings/accounts' })
+    expect((await rpc(db, 'save_push_prefs', { own: false })).own).toBe(false)
     await asUser(db, b, 'bilal@example.com')
     await rpc(db, 'session')
     await rpc(db, 'push_subscribe', sub('bilal'))

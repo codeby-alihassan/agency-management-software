@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { actingOwner } from '../acting'
 import { loginEmail } from '../login'
 import { type Backend, AppError, toAppError } from './types'
 
@@ -24,7 +25,9 @@ export function createCloudBackend(url: string, key: string): Backend {
   return {
     mode: 'cloud',
     async rpc<T>(name: string, p?: unknown): Promise<T> {
-      const { data, error } = await sb.rpc(name, { p: p ?? {} })
+      const req = sb.rpc(name, { p: p ?? {} })
+      const owner = actingOwner()
+      const { data, error } = await (owner ? req.setHeader('x-acting-owner', owner) : req)
       if (error) throw toAppError(error)
       if (name === 'session' && data?.authenticated) {
         // read from the sign-in itself: it changes the moment a new password is

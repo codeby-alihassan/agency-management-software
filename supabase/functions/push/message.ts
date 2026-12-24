@@ -26,6 +26,7 @@ const nouns: Record<string, string> = {
   transactions: 'a money entry', distributions: 'a profit split', loans: 'a loan', bills: 'a bill', clients: 'a client',
   products: 'a product', projects: 'a project', milestones: 'a payment stage', ideas: 'an idea', files: 'a file', tasks: 'a task',
   goals: 'a goal', meetings: 'a meeting', decisions: 'a decision', docs: 'a doc', owners: 'an owner', members: 'a teammate',
+  money_accounts: 'a money account', share_rules: 'the owners’ shares', categories: 'a category', roles: 'a role', companies: 'the company settings',
 }
 const verbs: Record<string, string> = { create: 'added', update: 'changed', delete: 'deleted', restore: 'restored', void: 'voided' }
 const symbols: Record<string, string> = { PKR: 'Rs', INR: '₹', USD: '$', EUR: '€', GBP: '£', CAD: 'C$', AUD: 'A$', BDT: '৳' }
@@ -37,8 +38,8 @@ export function amountText(minor: number, currency: string, format?: string | nu
   return `${symbols[currency] ?? currency} ${n.format(minor / 100)}`
 }
 
-export function compose(i: Item, more: number, currency: string, format?: string | null): Payload {
-  const who = i.actor_name || 'Someone'
+export function compose(i: Item, more: number, currency: string, format?: string | null, own = false): Payload {
+  const who = own ? 'You' : i.actor_name || 'Someone'
   let what = `${verbs[i.action] ?? 'changed'} ${nouns[i.entity_type] ?? 'something'}`
   if (i.entity_type === 'transactions' && (i.kind === 'income' || i.kind === 'expense')) {
     what = `${verbs[i.action] ?? 'changed'} ${i.kind === 'income' ? 'money in' : 'an expense'}`

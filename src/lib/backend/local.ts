@@ -2,6 +2,7 @@ import { PGliteWorker } from '@electric-sql/pglite/worker'
 import authStub from './auth-stub.sql?raw'
 import { blobstore } from './blobstore'
 import { loginEmail } from '../login'
+import { actingOwner } from '../acting'
 import { type AuthUser, type Backend, AppError, toAppError } from './types'
 
 const migrations = import.meta.glob('/supabase/migrations/*.sql', { query: '?raw', import: 'default', eager: true }) as Record<string, string>
@@ -91,9 +92,10 @@ export async function createLocalBackend(): Promise<Backend> {
       const user = readUser()
       try {
         return await pg.transaction(async (tx) => {
-          await tx.query("select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true)", [
+          await tx.query("select set_config('request.jwt.claim.sub', $1, true), set_config('request.jwt.claims', $2, true), set_config('request.headers', $3, true)", [
             user?.id ?? '',
             JSON.stringify(user ? { sub: user.id, email: user.email } : {}),
+            JSON.stringify({ 'x-acting-owner': actingOwner() }),
           ])
           const r = await tx.query<{ r: T }>(`select public.${name}($1::jsonb) as r`, [JSON.stringify(p ?? {})])
           return r.rows[0].r
